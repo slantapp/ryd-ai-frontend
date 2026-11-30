@@ -1,4 +1,4 @@
-import { navItems } from "@/utils/constants";
+import { navItems, type NavItem } from "@/utils/constants";
 import { userHasAllowedType } from "@/auth";
 import { useAuthStore } from "@/stores/authStore";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -24,6 +24,23 @@ interface SideNavProps {
   locked?: boolean;
 }
 
+const LEARN_PATHS = new Set<string>([
+  PRIVATE_PATHS.DASHBOARD,
+  PRIVATE_PATHS.LEARNING_PATH,
+  PRIVATE_PATHS.COURSES,
+  PRIVATE_PATHS.TESTS,
+  PRIVATE_PATHS.CURRICULUM_PREVIEW,
+]);
+
+function initialsFrom(user: { firstName?: string; lastName?: string; email?: string } | null) {
+  const letters = [user?.firstName, user?.lastName]
+    .map((part) => part?.trim().charAt(0) ?? "")
+    .join("")
+    .toUpperCase();
+  if (letters) return letters.slice(0, 2);
+  return (user?.email?.trim().charAt(0) || "R").toUpperCase();
+}
+
 const SideNav = ({
   mobileNavOpen,
   onMobileNavClose,
@@ -44,6 +61,11 @@ const SideNav = ({
       ),
     [user],
   );
+  const learnItems = visibleNavItems.filter((item) => LEARN_PATHS.has(item.path));
+  const accountItems = visibleNavItems.filter((item) => !LEARN_PATHS.has(item.path));
+  const displayName =
+    [user?.firstName, user?.lastName].filter(Boolean).join(" ").trim() || "Your account";
+  const initials = initialsFrom(user);
 
   const statusData = subscriptionStatus.data?.data;
   const subscribed = statusData?.subscribed === true;
@@ -137,7 +159,7 @@ const SideNav = ({
             "pointer-events-none select-none opacity-55 blur-[2.5px] grayscale-[0.35] lg:pointer-events-none",
         )}
       >
-        <div className="flex shrink-0 items-center justify-between gap-2">
+        <div className="flex shrink-0 items-center justify-between gap-2 px-1">
           <button
             type="button"
             onClick={() => go(PRIVATE_PATHS.DASHBOARD)}
@@ -154,7 +176,7 @@ const SideNav = ({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-9 shrink-0 rounded-md hover:bg-[#F3ECFE] lg:hidden"
+            className="size-9 shrink-0 rounded-xl hover:bg-[#F8F1F8] lg:hidden"
             onClick={onMobileNavClose}
             aria-label="Close menu"
           >
@@ -162,110 +184,77 @@ const SideNav = ({
           </Button>
         </div>
 
-        <div className="relative w-full max-w-sm shrink-0">
+        <div className="mx-1 h-px shrink-0 bg-gradient-to-r from-transparent via-[#E7D5E6] to-transparent" aria-hidden />
+
+        <div className="relative w-full shrink-0">
           <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#132050]/35"
+            className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[#8A7A90]"
             aria-hidden
           />
           <Input
-            placeholder="Search…"
-            className="h-9 w-full rounded-md border border-transparent bg-[#F8F8FA] pl-8 pr-3 font-inter text-sm outline-none transition-colors placeholder:text-[#132050]/35 focus-visible:border-primary/25 focus-visible:bg-white focus-visible:ring-1 focus-visible:ring-primary/30"
+            placeholder="Search"
+            className="h-10 w-full rounded-xl border border-[#EFE6F1] bg-white pl-9 pr-3 font-inter text-sm shadow-[0_1px_2px_rgba(58,18,56,0.04)] outline-none transition-colors placeholder:text-[#A394AB] focus-visible:border-primary/30 focus-visible:ring-2 focus-visible:ring-primary/15"
           />
         </div>
 
-        <nav className="flex h-full min-h-0 flex-col justify-between gap-4 overflow-y-auto scrollbar-hide">
-          <div className="space-y-2">
-            <p className="app-type-eyebrow px-2 text-[#132050]/40">
-              Navigate
-            </p>
-            <ul className="app-type-nav space-y-1">
-              {visibleNavItems.map((item) => {
-                const active = isActive(item.path);
-                return (
-                  <li key={item.path}>
-                    <button
-                      type="button"
-                      onClick={() => go(item.path)}
-                      className={cn(
-                        "group relative flex w-full items-center rounded-md px-2.5 py-2 transition-colors duration-200",
-                        active
-                          ? "bg-primary font-solway text-white shadow-[0_1px_4px_rgba(170,70,142,0.18)]"
-                          : "app-type-nav text-[#132050]/75 hover:bg-[#F3ECFE]/70 hover:text-[#132050]",
-                      )}
-                    >
-                      {active ? (
-                        <span
-                          className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-r-sm bg-white/80"
-                          aria-hidden
-                        />
-                      ) : null}
-                      <img
-                        src={item.icon}
-                        alt=""
-                        className={cn(
-                          "h-4 w-4 transition",
-                          active
-                            ? "brightness-0 invert"
-                            : "opacity-70 group-hover:opacity-100",
-                        )}
-                      />
-                      <span className="ml-2 font-medium whitespace-nowrap">
-                        {item.name}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-
-            {promo.show && (
-              <div className="relative mt-8 overflow-hidden rounded-lg border border-[#EDEAF3] bg-[#F8F8FA] p-4 text-center sm:mt-10">
-                <div className="relative mx-auto mb-3 flex size-9 items-center justify-center rounded-md bg-white text-primary shadow-sm">
-                  <Sparkles className="size-4" />
-                </div>
-                <div className="relative space-y-1.5">
-                  <h3 className="app-type-card-title">
-                    {"title" in promo ? promo.title : "Premium Subscription"}
-                  </h3>
-                  <p className="app-type-meta leading-relaxed">
-                    {"description" in promo
-                      ? promo.description
-                      : "Buy premium and get access to new courses."}
-                  </p>
-                  <Button
-                    className="mt-3 h-9 w-full rounded-md bg-primary font-solway text-sm hover:bg-primary/90"
-                    onClick={() =>
-                      go(`${PRIVATE_PATHS.SETTINGS}?tab=subscription`)
-                    }
-                  >
-                    {"cta" in promo ? promo.cta : "Upgrade to Pro"}
-                  </Button>
-                </div>
-              </div>
-            )}
+        <nav className="flex h-full min-h-0 flex-col gap-5 overflow-y-auto scrollbar-hide">
+          <div className="space-y-4">
+            <NavGroup label="Learn" items={learnItems} isActive={isActive} onGo={go} />
+            <NavGroup label="Account" items={accountItems} isActive={isActive} onGo={go} />
           </div>
 
-          <ul className="space-y-1 border-t border-[#F0EEF4] pt-3 text-sm">
-            <li>
+          <div className="mt-auto space-y-3">
+          {promo.show ? (
+            <div className="rounded-2xl bg-[linear-gradient(135deg,#f3c4e4,#e4d4ff)] p-px">
+              <div className="relative overflow-hidden rounded-[15px] bg-white p-3.5">
+                <span
+                  className="pointer-events-none absolute -right-8 -top-10 size-28 rounded-full bg-[radial-gradient(circle,rgba(170,70,142,0.16),transparent_70%)]"
+                  aria-hidden
+                />
+                <div className="relative flex items-start gap-2.5">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[linear-gradient(140deg,#f8e4f6,#efe6ff)] text-primary">
+                    <Sparkles className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="font-solway text-[15px] font-bold leading-tight text-[#24182A]">
+                      {"title" in promo ? promo.title : "Premium Subscription"}
+                    </h3>
+                    <p className="mt-1 text-[12px] leading-relaxed text-[#6B6174]">
+                      {"description" in promo
+                        ? promo.description
+                        : "Buy premium and get access to new courses."}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  className="relative mt-3 h-9 w-full rounded-full bg-[linear-gradient(100deg,#8c16a6,#651183)] font-inter text-sm font-bold hover:brightness-110"
+                  onClick={() => go(`${PRIVATE_PATHS.SETTINGS}?tab=subscription`)}
+                >
+                  {"cta" in promo ? promo.cta : "Upgrade to Pro"}
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="flex items-center gap-2.5 rounded-2xl border border-[#F0E6F1] bg-white px-2.5 py-2">
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[linear-gradient(145deg,#f8e4f6,#efe6ff)] font-solway text-[13px] font-bold text-[#8A2F86]">
+              {initials}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13px] font-semibold text-[#24182A]">{displayName}</p>
               <button
                 type="button"
                 onClick={() => {
                   setIsModalOpen(true);
                   onMobileNavClose();
                 }}
-                className="group flex w-full items-center rounded-md px-2.5 py-2 app-type-nav text-[#132050]/70 transition-colors hover:bg-red-50 hover:text-red-600"
+                className="mt-0.5 text-[12px] font-semibold text-[#8A7A90] transition hover:text-red-600"
               >
-                <img
-                  src="/icons/navItems/logout.svg"
-                  alt=""
-                  className="h-4 w-4 opacity-70 transition group-hover:opacity-100"
-                />
-                <span className="ml-2 font-medium whitespace-nowrap">
-                  Logout
-                </span>
+                Log out
               </button>
-            </li>
-          </ul>
+            </div>
+          </div>
+          </div>
         </nav>
 
         <SignOutModal isOpen={isModalOpen} setIsOpen={setIsModalOpen} />
@@ -273,5 +262,72 @@ const SideNav = ({
     </>
   );
 };
+
+function NavGroup({
+  label,
+  items,
+  isActive,
+  onGo,
+}: {
+  label: string;
+  items: NavItem[];
+  isActive: (path: string) => boolean;
+  onGo: (path: string) => void;
+}) {
+  if (!items.length) return null;
+  return (
+    <div>
+      <p className="px-2 pb-1.5 font-inter text-[10px] font-bold uppercase tracking-[0.16em] text-[#A394AB]">
+        {label}
+      </p>
+      <ul className="space-y-0.5">
+        {items.map((item) => {
+          const active = isActive(item.path);
+          return (
+            <li key={item.path}>
+              <button
+                type="button"
+                onClick={() => onGo(item.path)}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "group flex w-full items-center gap-2.5 rounded-xl px-1.5 py-1.5 text-left transition-colors",
+                  active
+                    ? "bg-[#FBF6FA] shadow-[inset_0_0_0_1px_#F0DCEC]"
+                    : "hover:bg-[#FBF8FC]",
+                )}
+              >
+                <span
+                  className={cn(
+                    "grid size-8 shrink-0 place-items-center rounded-lg transition-colors",
+                    active
+                      ? "bg-[linear-gradient(145deg,#b24aa0,#7d2a86)] shadow-[0_6px_14px_rgba(170,70,142,0.28)]"
+                      : "bg-[#F4F1F6] group-hover:bg-[#F3ECFE]",
+                  )}
+                >
+                  <img
+                    src={item.icon}
+                    alt=""
+                    className={cn(
+                      "size-4",
+                      active ? "brightness-0 invert" : "opacity-75 group-hover:opacity-100",
+                    )}
+                  />
+                </span>
+                <span
+                  className={cn(
+                    "truncate font-inter text-[13.5px]",
+                    active ? "font-semibold text-[#3A1238]" : "font-medium text-[#3D3A48]",
+                  )}
+                >
+                  {item.name}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
 
 export default SideNav;

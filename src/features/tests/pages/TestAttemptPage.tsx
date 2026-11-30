@@ -220,8 +220,22 @@ function formatClock(ms: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-export default function TestAttemptPage() {
-  const { testId = "", attemptId = "" } = useParams();
+export default function TestAttemptPage({
+  testId: testIdProp,
+  attemptId: attemptIdProp,
+  embedded = false,
+  onExit,
+  onSubmitted,
+}: {
+  testId?: string;
+  attemptId?: string;
+  embedded?: boolean;
+  onExit?: () => void;
+  onSubmitted?: (attemptId: string) => void;
+} = {}) {
+  const params = useParams();
+  const testId = testIdProp ?? params.testId ?? "";
+  const attemptId = attemptIdProp ?? params.attemptId ?? "";
   const navigate = useNavigate();
   const [view, setView] = useState<AttemptView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -253,6 +267,10 @@ export default function TestAttemptPage() {
         await submitAttempt(attemptId);
         playLearningSfx("moduleComplete");
         if (reason === "timeout") toast.info("Time is up. Your answers have been submitted.");
+        if (onSubmitted) {
+          onSubmitted(String(attemptId));
+          return;
+        }
         navigate(testResultPath(attemptId), { replace: true });
       } catch (e) {
         finishedRef.current = false;
@@ -260,13 +278,17 @@ export default function TestAttemptPage() {
         toast.error(apiErrorMessage(e, "Could not submit the test. Please try again."));
       }
     },
-    [attemptId, navigate],
+    [attemptId, navigate, onSubmitted],
   );
 
   const load = useCallback(async () => {
     try {
       const data = await fetchAttempt(attemptId);
       if (data.status !== "in_progress") {
+        if (onSubmitted) {
+          onSubmitted(String(attemptId));
+          return;
+        }
         navigate(testResultPath(attemptId), { replace: true });
         return;
       }
@@ -283,7 +305,7 @@ export default function TestAttemptPage() {
     } catch (e) {
       setLoadError(apiErrorStatus(e) === 404 ? "We couldn't find this test attempt." : apiErrorMessage(e, "Could not load the test."));
     }
-  }, [attemptId, navigate]);
+  }, [attemptId, navigate, onSubmitted]);
 
   useEffect(() => {
     void load();
@@ -833,9 +855,15 @@ export default function TestAttemptPage() {
     return (
       <div className="mx-auto mt-16 max-w-md rounded-2xl border border-[#EDEAF3] bg-white p-8 text-center">
         <p className="app-type-body text-[#132050]">{loadError}</p>
-        <Link to={testIntroPath(testId)} className="app-type-link mt-4 inline-block">
-          Back to the test
-        </Link>
+        {embedded ? (
+          <button type="button" onClick={onExit} className="app-type-link mt-4 inline-block">
+            Close
+          </button>
+        ) : (
+          <Link to={testIntroPath(testId)} className="app-type-link mt-4 inline-block">
+            Back to the test
+          </Link>
+        )}
       </div>
     );
   }
@@ -1273,16 +1301,38 @@ export default function TestAttemptPage() {
 
   const lowTime = remainingMs != null && remainingMs < 60_000;
 
+  const finishPrompt =
+    unanswered > 0
+      ? `You still have ${unanswered} card${unanswered === 1 ? "" : "s"} to answer. Unanswered cards score zero.`
+      : "You've answered every card. Ready to see your result?";
+
+  const keepGoing = () => {
+    setConfirmFinish(false);
+    const firstOpen = questions.findIndex((q) => !states[q.id]?.done);
+    if (firstOpen >= 0) setIndex(firstOpen);
+  };
+
   return (
-    <div className="flex min-h-full flex-col gap-4 pb-8">
+    <div className={cn("flex min-h-full flex-col gap-4", embedded ? "pb-2" : "pb-8")}>
       <div className="mx-auto flex w-full max-w-[640px] flex-wrap items-center justify-between gap-3">
-        <Link
-          to={testIntroPath(testId)}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#132050]/70 hover:text-primary"
-        >
-          <ArrowLeft className="size-4" aria-hidden />
-          <span className="max-w-[14rem] truncate">{view.test.title}</span>
-        </Link>
+        {embedded ? (
+          <button
+            type="button"
+            onClick={onExit}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#132050]/70 hover:text-primary"
+          >
+            <ArrowLeft className="size-4" aria-hidden />
+            <span className="max-w-[14rem] truncate">{view.test.title}</span>
+          </button>
+        ) : (
+          <Link
+            to={testIntroPath(testId)}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#132050]/70 hover:text-primary"
+          >
+            <ArrowLeft className="size-4" aria-hidden />
+            <span className="max-w-[14rem] truncate">{view.test.title}</span>
+          </Link>
+        )}
         <div className="flex items-center gap-2">
           {remainingMs != null ? (
             <span
@@ -1332,24 +1382,40 @@ export default function TestAttemptPage() {
         </CardShell>
       </div>
 
+      {embedded && confirmFinish ? (
+        <div className="mx-auto w-full max-w-[640px] rounded-2xl border border-[#EDEAF3] bg-white p-4">
+          <p className="font-solway text-lg text-[#132050]">Finish the test?</p>
+          <p className="mt-1 text-sm text-[#4B4458]">{finishPrompt}</p>
+          <div className="mt-3 flex flex-wrap justify-end gap-2">
+            <button type="button" onClick={keepGoing} className="rounded-full border border-[#EDEAF3] px-4 py-2 text-sm font-semibold text-[#132050]">
+              {unanswered > 0 ? "Keep going" : "Not yet"}
+            </button>
+            <button
+              type="button"
+              disabled={finishing}
+              onClick={() => {
+                setConfirmFinish(false);
+                void finish("manual");
+              }}
+              className="rounded-full bg-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+            >
+              {finishing ? "Submitting…" : "Finish and see result"}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {!embedded ? (
       <Dialog open={confirmFinish} onOpenChange={setConfirmFinish}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Finish the test?</DialogTitle>
-            <DialogDescription>
-              {unanswered > 0
-                ? `You still have ${unanswered} card${unanswered === 1 ? "" : "s"} to answer. Unanswered cards score zero.`
-                : "You've answered every card. Ready to see your result?"}
-            </DialogDescription>
+            <DialogDescription>{finishPrompt}</DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-2">
             <button
               type="button"
-              onClick={() => {
-                setConfirmFinish(false);
-                const firstOpen = questions.findIndex((q) => !states[q.id]?.done);
-                if (firstOpen >= 0) setIndex(firstOpen);
-              }}
+              onClick={keepGoing}
               className="rounded-full border border-[#EDEAF3] px-4 py-2 text-sm font-semibold text-[#132050]"
             >
               {unanswered > 0 ? "Keep going" : "Not yet"}
@@ -1368,6 +1434,7 @@ export default function TestAttemptPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      ) : null}
     </div>
   );
 }

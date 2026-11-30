@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 import type { AnswerReview } from "@/utils/answerReview";
 import { toMonacoLanguage } from "@/utils/codeExecution/monacoLanguage";
 import type { WebCodeSources } from "@/utils/webCodeWorkspace";
+import { useMediaQueryMinLg } from "@/hooks/useMediaQueryMinLg";
+import { MonacoEditorLazy } from "./MonacoEditorLazy";
 
 const DiffEditor = lazy(() =>
   import("@monaco-editor/react").then((module) => ({ default: module.DiffEditor })),
@@ -64,6 +66,7 @@ function firstDifferent(panes: Pane[], language?: string): string {
 
 /**
  * Side-by-side comparison of the learner's code and the stored answer (read-only Monaco diff).
+ * Desktop (lg+): two columns. Mobile / tablet: two rows (yours on top, correct below).
  * Rendered over the page so it also works while the editor is fullscreen.
  */
 export default function AnswerCompareDialog({
@@ -84,6 +87,7 @@ export default function AnswerCompareDialog({
   const closeRef = useRef<HTMLButtonElement>(null);
   const pane = panes.find((p) => p.key === active) ?? panes[0];
   const identical = pane ? pane.mine.trim() === pane.answer.trim() : false;
+  const isDesktop = useMediaQueryMinLg();
 
   useEffect(() => {
     setActive(firstDifferent(panes, review.language));
@@ -117,6 +121,17 @@ export default function AnswerCompareDialog({
     }
   };
 
+  const editorOptions = {
+    readOnly: true,
+    automaticLayout: true,
+    minimap: { enabled: false },
+    scrollBeyondLastLine: false,
+    lineNumbersMinChars: 3,
+    folding: false,
+    wordWrap: "on" as const,
+    padding: { top: 8 },
+  };
+
   return createPortal(
     <div
       className="fixed inset-0 flex items-end justify-center bg-[#0f1222]/60 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
@@ -141,8 +156,10 @@ export default function AnswerCompareDialog({
                 Compare with the correct answer
               </h2>
               <p className="text-[13px] leading-snug text-gray-500">
-                <span className="min-[560px]:hidden">Red lines are yours, green lines are the answer.</span>
-                <span className="hidden min-[560px]:inline">
+                <span className="lg:hidden">
+                  Your code is on top and the correct answer is underneath.
+                </span>
+                <span className="hidden lg:inline">
                   Your code is on the left and the correct answer is on the right. Highlighted lines are different.
                 </span>
               </p>
@@ -181,95 +198,115 @@ export default function AnswerCompareDialog({
           </div>
         ) : null}
 
-        {/* Below 560px the diff is one column: red lines are yours, green lines are the answer. */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-100 py-1.5 pl-4 pr-2 text-xs font-semibold text-gray-700 min-[560px]:hidden">
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-red-500" aria-hidden /> Your code
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-green-500" aria-hidden /> Correct answer
-            </span>
-          </span>
-          <button
-            type="button"
-            onClick={() => void copyAnswer()}
-            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
-          >
-            {copied ? <Check className="size-3.5 text-green-600" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-            {copied ? "Copied" : "Copy"}
-          </button>
-        </div>
-        <div className="hidden shrink-0 grid-cols-2 border-b border-gray-100 text-xs font-semibold min-[560px]:grid">
-          <div className="flex items-center gap-2 px-4 py-2 text-gray-700 sm:px-5">
-            <span className="size-2 rounded-full bg-red-500" aria-hidden /> Your code
-          </div>
-          <div className="flex items-center justify-between gap-2 border-l border-gray-100 py-1.5 pl-4 pr-2 text-gray-700 sm:pl-5">
-            <span className="flex items-center gap-2">
-              <span className="size-2 rounded-full bg-green-500" aria-hidden /> Correct answer
-            </span>
-            <button
-              type="button"
-              onClick={() => void copyAnswer()}
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
-            >
-              {copied ? <Check className="size-3.5 text-green-600" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-              {copied ? "Copied" : "Copy"}
-            </button>
-          </div>
-        </div>
-
         <div className="relative min-h-0 flex-1 bg-[#1e1e1e]">
           {pane ? (
-            <Suspense
-              fallback={
-                <div className="flex h-full items-center justify-center text-sm text-gray-400" aria-busy="true">
-                  Loading comparison…
+            isDesktop ? (
+              <div className="flex h-full min-h-0 flex-col">
+                <div className="grid shrink-0 grid-cols-2 border-b border-gray-700 text-xs font-semibold">
+                  <div className="flex items-center gap-2 px-4 py-2 text-gray-200 sm:px-5">
+                    <span className="size-2 rounded-full bg-red-500" aria-hidden /> Your code
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-l border-gray-700 py-1.5 pl-4 pr-2 text-gray-200 sm:pl-5">
+                    <span className="flex items-center gap-2">
+                      <span className="size-2 rounded-full bg-green-500" aria-hidden /> Correct answer
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void copyAnswer()}
+                      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
+                    >
+                      {copied ? <Check className="size-3.5 text-green-400" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+                      {copied ? "Copied" : "Copy"}
+                    </button>
+                  </div>
                 </div>
-              }
-            >
-              <DiffEditor
-                key={pane.key}
-                theme="vs-dark"
-                language={pane.language}
-                original={pane.mine}
-                modified={pane.answer}
-                height="100%"
-                loading={null}
-                // The library disposes its models before the diff widget lets go of them, which throws
-                // on close. Keep them, and dispose them after the editor is gone (see onMount).
-                keepCurrentOriginalModel
-                keepCurrentModifiedModel
-                onMount={(editor) => {
-                  const models = editor.getModel();
-                  editor.onDidDispose(() => {
-                    window.setTimeout(() => {
-                      models?.original.dispose();
-                      models?.modified.dispose();
-                    }, 0);
-                  });
-                }}
-                options={{
-                  readOnly: true,
-                  originalEditable: false,
-                  renderSideBySide: true,
-                  // Stay side by side on tablets; phones fall back to one column.
-                  renderSideBySideInlineBreakpoint: 560,
-                  automaticLayout: true,
-                  minimap: { enabled: false },
-                  scrollBeyondLastLine: false,
-                  renderOverviewRuler: false,
-                  lineNumbersMinChars: 3,
-                  folding: false,
-                  wordWrap: "on",
-                  diffWordWrap: "on",
-                  padding: { top: 8 },
-                }}
-              />
-            </Suspense>
+                <div className="min-h-0 flex-1">
+                  <Suspense
+                    fallback={
+                      <div className="flex h-full items-center justify-center text-sm text-gray-400" aria-busy="true">
+                        Loading comparison…
+                      </div>
+                    }
+                  >
+                    <DiffEditor
+                      key={pane.key}
+                      theme="vs-dark"
+                      language={pane.language}
+                      original={pane.mine}
+                      modified={pane.answer}
+                      height="100%"
+                      loading={null}
+                      // The library disposes its models before the diff widget lets go of them, which throws
+                      // on close. Keep them, and dispose them after the editor is gone (see onMount).
+                      keepCurrentOriginalModel
+                      keepCurrentModifiedModel
+                      onMount={(editor) => {
+                        const models = editor.getModel();
+                        editor.onDidDispose(() => {
+                          window.setTimeout(() => {
+                            models?.original.dispose();
+                            models?.modified.dispose();
+                          }, 0);
+                        });
+                      }}
+                      options={{
+                        ...editorOptions,
+                        originalEditable: false,
+                        renderSideBySide: true,
+                        renderOverviewRuler: false,
+                        diffWordWrap: "on",
+                      }}
+                    />
+                  </Suspense>
+                </div>
+              </div>
+            ) : (
+              <div className="flex h-full min-h-0 flex-col">
+                <div className="flex min-h-0 flex-1 flex-col border-b border-gray-700">
+                  <div className="flex shrink-0 items-center gap-2 border-b border-gray-700 px-4 py-2 text-xs font-semibold text-gray-200">
+                    <span className="size-2 rounded-full bg-red-500" aria-hidden /> Your code
+                  </div>
+                  <div className="min-h-0 flex-1">
+                    <MonacoEditorLazy
+                      key={`mine-${pane.key}`}
+                      path={`inmemory://ryd-compare/mine/${pane.key}`}
+                      language={pane.language}
+                      value={pane.mine}
+                      height="100%"
+                      options={editorOptions}
+                    />
+                  </div>
+                </div>
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <div className="flex shrink-0 items-center justify-between gap-2 border-b border-gray-700 py-1.5 pl-4 pr-2 text-xs font-semibold text-gray-200">
+                    <span className="flex items-center gap-2">
+                      <span className="size-2 rounded-full bg-green-500" aria-hidden /> Correct answer
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void copyAnswer()}
+                      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold text-gray-300 transition-colors hover:bg-white/10 hover:text-white"
+                    >
+                      {copied ? <Check className="size-3.5 text-green-400" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+                      {copied ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                  <div className="min-h-0 flex-1">
+                    <MonacoEditorLazy
+                      key={`answer-${pane.key}`}
+                      path={`inmemory://ryd-compare/answer/${pane.key}`}
+                      language={pane.language}
+                      value={pane.answer}
+                      height="100%"
+                      options={editorOptions}
+                    />
+                  </div>
+                </div>
+              </div>
+            )
           ) : null}
           {identical ? (
-            <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-gray-700 shadow">
+            <p className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-gray-700 shadow">
               This file matches the answer. Check the other tabs.
             </p>
           ) : null}

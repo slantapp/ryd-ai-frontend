@@ -85,6 +85,14 @@ import {
   type SpeechPart,
 } from "../subtitleShow";
 import {
+  applyCueAction,
+  buildCountAlongCues,
+  initialCueState,
+  segmentTextByCues,
+  type MathAvatarCue,
+  type MathDiagramCueState,
+} from "@/utils/mathCues";
+import {
   normalizeAvatarGesture,
   type AvatarGesture,
 } from "../avatarGesture";
@@ -253,6 +261,10 @@ export function LessonPlayer({
   /** A wrong answer with tries left is waiting for the hint to finish before the next try. */
   const [retryPending, setRetryPending] = useState(false);
   const retryUnlockRef = useRef<(() => void) | null>(null);
+  /** Maths-only: progressive diagram state driven by avatar.cues / count_along. */
+  const [diagramCueState, setDiagramCueState] =
+    useState<MathDiagramCueState | null>(null);
+  const diagramCuesRef = useRef<MathAvatarCue[]>([]);
 
   // Safety net: the next try (and Continue after "View correct answer") normally unlock when the
   // tutor's last line ends. If that end never arrives (speech failed to start, was skipped, or
@@ -325,6 +337,8 @@ export function LessonPlayer({
     setFullscreen(null);
     setPreviewRefreshKey(0);
     webExampleContextRef.current = null;
+    setDiagramCueState(null);
+    diagramCuesRef.current = [];
     typed.reset();
   }, [typed]);
 
@@ -592,16 +606,88 @@ export function LessonPlayer({
           speakBody && beat.body
             ? withShow(stripMarkdownForSpeech(beat.body), show)
             : undefined;
-        const avatarLine = withShow(beat.avatar?.text, show, gesture);
 
-        if (timing === "before_display") {
-          speakSequence([goalLine, avatarLine, titleLine, bodyLine], () =>
-            finishAutoOrManual(beat),
-          );
+        // Maths synced pictures: segment speech by cues so the diagram moves
+        // with her words (coding courses never set cues / count_along).
+        const avatarText = beat.avatar?.text?.trim() ?? "";
+        const countAlong =
+          isMathsCourse &&
+          !!beat.diagram &&
+          (beat.diagram as { count_along?: boolean }).count_along === true;
+        const authoredCues =
+          isMathsCourse && Array.isArray(beat.avatar?.cues)
+            ? beat.avatar!.cues!
+            : [];
+        const cues: MathAvatarCue[] =
+          authoredCues.length > 0
+            ? authoredCues
+            : countAlong
+              ? buildCountAlongCues(avatarText)
+              : [];
+        diagramCuesRef.current = cues;
+        if (cues.length > 0 && beat.diagram) {
+          setDiagramCueState(initialCueState(beat.diagram));
         } else {
-          speakSequence([goalLine, titleLine, bodyLine, avatarLine], () =>
-            finishAutoOrManual(beat),
+          setDiagramCueState(null);
+        }
+
+        const finish = () => {
+          // Skip / end: apply every remaining cue so the picture ends complete.
+          if (cues.length > 0) {
+            setDiagramCueState((prev) => {
+              let state = prev ?? initialCueState(beat.diagram ?? {});
+              for (const cue of cues) {
+                state = applyCueAction(state, cue.do);
+              }
+              return state;
+            });
+          }
+          finishAutoOrManual(beat);
+        };
+
+        if (cues.length > 0 && avatarText) {
+          const { pieces, cueIndexAfterPiece } = segmentTextByCues(
+            avatarText,
+            cues,
           );
+          const afterCuedSpeech =
+            timing === "before_display"
+              ? () => speakSequence([titleLine, bodyLine], finish)
+              : finish;
+          const runCuePieces = (index: number) => {
+            if (index >= pieces.length) {
+              afterCuedSpeech();
+              return;
+            }
+            // Fire the cue as this piece starts (when she reaches the `say` text).
+            const cueIdx = cueIndexAfterPiece[index];
+            if (cueIdx != null && cues[cueIdx]) {
+              setDiagramCueState((prev) =>
+                applyCueAction(
+                  prev ?? initialCueState(beat.diagram ?? {}),
+                  cues[cueIdx]!.do,
+                ),
+              );
+            }
+            speakThen(
+              prepareSpeechText(pieces[index], isMathsCourse),
+              () => runCuePieces(index + 1),
+              show,
+              index === 0 ? gesture : undefined,
+            );
+          };
+          const lead: SpeechPart[] =
+            timing === "before_display"
+              ? [goalLine]
+              : [goalLine, titleLine, bodyLine];
+          speakSequence(lead, () => runCuePieces(0));
+        } else {
+          const avatarLine = withShow(beat.avatar?.text, show, gesture);
+          if (timing === "before_display") {
+            speakSequence([goalLine, avatarLine, titleLine, bodyLine], finish);
+          } else {
+            speakSequence([goalLine, titleLine, bodyLine, avatarLine], finish);
+          }
         }
         break;
       }
@@ -1017,75 +1103,140 @@ export function LessonPlayer({
       const resumePractice = resumePracticeRef.current;
       resumePracticeRef.current = false;
 
-      if (resumePractice || !hasWorkedDemo) {
-        setDemoMode("practice");
-        if (resumePractice && initialDraft?.formulaAnswer) {
-          setFormulaAnswer(initialDraft.formulaAnswer);
-        }
-        speakSequence([
-          goalLine,
-          withShow(avatar?.on_ask, show, gesture),
-          withShow(questionSpoken, show),
-        ]);
-        return;
+      if (resumePractice && initialDraft?.formulaAnswer) {
+        setFormulaAnswer(initialDraft.formulaAnswer);
       }
 
-      setDemoMode("demo");
-      speakSequence(
-        [
-          goalLine,
-          withShow(avatar?.before_demo ?? "I'll work through an example first.", show),
-          example.description,
-        ],
-        () => {
-          // LaTeX boards reveal line-by-line; plain boards keep character typing.
-          const speed =
-            example.notation === "latex"
-              ? Math.max(example.typingSpeed ?? 40, 80)
-              : (example.typingSpeed ?? 40);
-          const boardText =
-            example.notation === "latex"
-              ? example.formula.split(/\n/).join("\n")
-              : example.formula;
-          typed.type(boardText, speed, () => {
-            speakSequence(
-              [
-                example.explanation,
-                withShow(avatar?.handoff ?? defaults.handoff_to_practice, show),
-                withShow(avatar?.on_ask ?? questionSpoken, show, gesture),
-              ],
-              () => {
-                typed.reset();
-                setDemoMode("practice");
-              },
-            );
-          });
-        },
-      );
-      return;
+      if (!resumePractice && hasWorkedDemo) {
+        setDemoMode("demo");
+        speakSequence(
+          [
+            goalLine,
+            withShow(avatar?.before_demo ?? "I'll work through an example first.", show),
+            example.description,
+          ],
+          () => {
+            // LaTeX boards reveal line-by-line; plain boards keep character typing.
+            const speed =
+              example.notation === "latex"
+                ? Math.max(example.typingSpeed ?? 40, 80)
+                : (example.typingSpeed ?? 40);
+            const boardText =
+              example.notation === "latex"
+                ? example.formula.split(/\n/).join("\n")
+                : example.formula;
+            typed.type(boardText, speed, () => {
+              speakSequence(
+                [
+                  example.explanation,
+                  withShow(avatar?.handoff ?? defaults.handoff_to_practice, show),
+                  withShow(avatar?.on_ask ?? questionSpoken, show, gesture),
+                ],
+                () => {
+                  typed.reset();
+                  setDemoMode("practice");
+                },
+              );
+            });
+          },
+        );
+        return;
+      }
+      // Fall through to shared practice ask (supports diagram cues).
     }
 
-    if (q.type === "number_line_place") {
-      setDemoMode("practice");
-      speakSequence([
-        goalLine,
-        withShow(avatar?.on_ask, show, gesture),
-        withShow(questionSpoken, show),
-        "Tap the number line, then check your answer.",
-      ]);
-      return;
+    // Maths synced pictures on the question diagram (count along, then ask).
+    const qDiagram =
+      (qBeat.diagram as { count_along?: boolean } | undefined) ??
+      (q.diagram as { count_along?: boolean } | undefined);
+    const cueSourceText =
+      avatar?.text?.trim() || avatar?.on_ask?.trim() || "";
+    const authoredCues =
+      isMathsCourse && Array.isArray(avatar?.cues) ? avatar!.cues! : [];
+    const countAlong =
+      isMathsCourse && !!qDiagram && qDiagram.count_along === true;
+    const cues: MathAvatarCue[] =
+      authoredCues.length > 0
+        ? authoredCues
+        : countAlong
+          ? buildCountAlongCues(cueSourceText)
+          : [];
+    const diagramForCues = qBeat.diagram ?? q.diagram;
+    diagramCuesRef.current = cues;
+    if (cues.length > 0 && diagramForCues) {
+      setDiagramCueState(initialCueState(diagramForCues));
+    } else {
+      setDiagramCueState(null);
     }
+
+    const practicePrompt: SpeechPart | undefined =
+      q.type === "number_line_place"
+        ? "Tap the number line, then check your answer."
+        : q.type === "multiple_choice"
+          ? "Pick the best answer."
+          : q.type === "true_false"
+            ? "Is this true or false?"
+            : undefined;
 
     setDemoMode("practice");
+
+    if (cues.length > 0 && cueSourceText && diagramForCues) {
+      const { pieces, cueIndexAfterPiece } = segmentTextByCues(
+        cueSourceText,
+        cues,
+      );
+      const afterCues = () => {
+        // Skip / end: apply every remaining cue so the picture ends complete.
+        setDiagramCueState((prev) => {
+          let state = prev ?? initialCueState(diagramForCues);
+          for (const cue of cues) {
+            state = applyCueAction(state, cue.do);
+          }
+          return state;
+        });
+        // Cue body already spoken — ask the question next (avoid repeating cue text).
+        const askAfterCues =
+          avatar?.text?.trim() === cueSourceText
+            ? avatar?.on_ask
+            : avatar?.on_ask && avatar.on_ask !== cueSourceText
+              ? avatar.on_ask
+              : undefined;
+        speakSequence([
+          withShow(askAfterCues, show, gesture),
+          withShow(questionSpoken, show),
+          practicePrompt,
+        ]);
+      };
+      const runCuePieces = (index: number) => {
+        if (index >= pieces.length) {
+          afterCues();
+          return;
+        }
+        const cueIdx = cueIndexAfterPiece[index];
+        if (cueIdx != null && cues[cueIdx]) {
+          setDiagramCueState((prev) =>
+            applyCueAction(
+              prev ?? initialCueState(diagramForCues),
+              cues[cueIdx]!.do,
+            ),
+          );
+        }
+        speakThen(
+          prepareSpeechText(pieces[index], isMathsCourse),
+          () => runCuePieces(index + 1),
+          show,
+          index === 0 ? gesture : undefined,
+        );
+      };
+      speakSequence([goalLine], () => runCuePieces(0));
+      return;
+    }
+
     speakSequence([
       goalLine,
       withShow(avatar?.on_ask, show, gesture),
       withShow(questionSpoken, show),
-      q.type === "multiple_choice"
-        ? "Pick the best answer."
-        : q.type === "true_false"
-          ? "Is this true or false?"
-          : undefined,
+      practicePrompt,
     ]);
   };
 
@@ -1950,12 +2101,29 @@ export function LessonPlayer({
           <div className={formulaBoardText ? "mt-4" : undefined}>
             {beat.diagram ? (
               <div className="mb-3">
-                <MathDiagram diagram={beat.diagram} />
+                <MathDiagram
+                  diagram={beat.diagram}
+                  cueState={diagramCueState}
+                  cueDriven={
+                    isMathsCourse &&
+                    (!!beat.avatar?.cues?.length ||
+                      !!(beat.diagram as { count_along?: boolean }).count_along)
+                  }
+                />
               </div>
             ) : null}
             {beat.question.diagram ? (
               <div className="mb-3">
-                <MathDiagram diagram={beat.question.diagram} />
+                <MathDiagram
+                  diagram={beat.question.diagram}
+                  cueState={diagramCueState}
+                  cueDriven={
+                    isMathsCourse &&
+                    (!!beat.avatar?.cues?.length ||
+                      !!(beat.question.diagram as { count_along?: boolean })
+                        .count_along)
+                  }
+                />
               </div>
             ) : null}
             <MathAnswerWorkspace
@@ -1971,7 +2139,11 @@ export function LessonPlayer({
               isCorrect={formulaFeedbackCorrect}
               expectedAnswer={formulaExpected}
               showExpected={
-                isAnswerSubmitted && triesLeft <= 0 && !showCelebration
+                // F2: never reveal the right answer while retries remain.
+                isAnswerSubmitted &&
+                !showCelebration &&
+                questionRetry != null &&
+                wrongAttempts >= questionRetry.max
               }
               triesLeft={triesLeft}
               speakingWait={isSpeaking && !isAnswerSubmitted}
@@ -2164,7 +2336,16 @@ export function LessonPlayer({
                   <SpeakBeatView beat={beat as SpeakBeat} />
                 )}
                 {beat?.type === "display" && (
-                  <DisplayBeatView beat={beat as DisplayBeat} />
+                  <DisplayBeatView
+                    beat={beat as DisplayBeat}
+                    cueState={diagramCueState}
+                    cueDriven={
+                      isMathsCourse &&
+                      (!!beat.avatar?.cues?.length ||
+                        !!(beat.diagram as { count_along?: boolean } | undefined)
+                          ?.count_along)
+                    }
+                  />
                 )}
                 {beat?.type === "media" && (
                   <MediaBeatView beat={beat as MediaBeat} />

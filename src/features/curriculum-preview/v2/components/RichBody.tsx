@@ -6,7 +6,14 @@ import MathText from "@/components/courses/math/MathText";
  * Supports GFM-ish tables, fenced code, HR (`---`), bold, inline code,
  * and `$…$` maths only (no auto-detection of operators in prose).
  */
-export function RichBody({ text }: { text: string }) {
+export function RichBody({
+  text,
+  highlightRow = null,
+}: {
+  text: string;
+  /** 1-based body row to highlight (maths table_row cues). */
+  highlightRow?: number | null;
+}) {
   const normalized = text.replace(/\r\n/g, "\n");
   const blocks = splitBlocks(normalized);
 
@@ -33,7 +40,13 @@ export function RichBody({ text }: { text: string }) {
           );
         }
         if (block.type === "table") {
-          return <MarkdownTable key={bi} lines={block.lines} />;
+          return (
+            <MarkdownTable
+              key={bi}
+              lines={block.lines}
+              highlightRow={highlightRow}
+            />
+          );
         }
         if (block.type === "list") {
           return (
@@ -156,7 +169,13 @@ function isTableStart(lines: string[], index: number): boolean {
   return /^\s*\|?[\s:|-]+\|[\s:|-]*\|?\s*$/.test(b);
 }
 
-function MarkdownTable({ lines }: { lines: string[] }) {
+function MarkdownTable({
+  lines,
+  highlightRow = null,
+}: {
+  lines: string[];
+  highlightRow?: number | null;
+}) {
   const rows = lines
     .filter((l) => !/^\s*\|?[\s:|-]+\|[\s:|-]*\|?\s*$/.test(l))
     .map(splitTableRow)
@@ -180,18 +199,28 @@ function MarkdownTable({ lines }: { lines: string[] }) {
           </tr>
         </thead>
         <tbody>
-          {body.map((row, ri) => (
-            <tr key={ri} className="odd:bg-white even:bg-slate-50/60">
-              {row.map((cell, ci) => (
-                <td
-                  key={ci}
-                  className="border-b border-slate-100 px-3 py-1.5 text-slate-700"
-                >
-                  {renderInline(cell)}
-                </td>
-              ))}
-            </tr>
-          ))}
+          {body.map((row, ri) => {
+            const lit = highlightRow != null && ri + 1 === highlightRow;
+            return (
+              <tr
+                key={ri}
+                className={
+                  lit
+                    ? "bg-amber-100 font-semibold text-amber-950 scale-[1.01] transition"
+                    : "odd:bg-white even:bg-slate-50/60 transition"
+                }
+              >
+                {row.map((cell, ci) => (
+                  <td
+                    key={ci}
+                    className="border-b border-slate-100 px-3 py-1.5 text-slate-700"
+                  >
+                    {renderInline(cell)}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

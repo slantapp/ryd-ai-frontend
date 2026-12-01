@@ -1,8 +1,26 @@
 import { toSpeech } from "@/utils/mathSpeech";
 
-/** Strip light markdown so TTS reads learning text naturally. */
-export function stripMarkdownForSpeech(raw: string): string {
-  return raw
+/**
+ * Strip light markdown so TTS reads learning text naturally.
+ * When `maths` is true, currency like `$1.50` is protected so it is not
+ * mistaken for a `$…$` math island (which caused "one point five" for $1.50).
+ */
+export function stripMarkdownForSpeech(
+  raw: string,
+  maths = false,
+): string {
+  let s = raw;
+
+  const moneyHold: string[] = [];
+  if (maths) {
+    s = s.replace(/\$\s*\d+(?:\.\d{1,2})?\b/g, (m) => {
+      const i = moneyHold.length;
+      moneyHold.push(m);
+      return `\uE000${i}\uE001`;
+    });
+  }
+
+  s = s
     .replace(/\*\*([^*]+)\*\*/g, "$1")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/\$([^$\n]+)\$/g, "$1")
@@ -13,6 +31,12 @@ export function stripMarkdownForSpeech(raw: string): string {
     .replace(/\s+/g, " ")
     .replace(/\s+\./g, ".")
     .trim();
+
+  if (moneyHold.length) {
+    s = s.replace(/\uE000(\d+)\uE001/g, (_m, i: string) => moneyHold[Number(i)] ?? "");
+  }
+
+  return s;
 }
 
 /**
@@ -24,7 +48,7 @@ export function prepareSpeechText(
   maths = false,
 ): string {
   if (!raw) return "";
-  const stripped = stripMarkdownForSpeech(raw);
+  const stripped = stripMarkdownForSpeech(raw, maths);
   return maths ? toSpeech(stripped) : stripped;
 }
 

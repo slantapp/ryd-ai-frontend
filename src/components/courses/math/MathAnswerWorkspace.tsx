@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, PenLine, XCircle } from "lucide-react";
 import MathText from "./MathText";
 import MathAnswerKeyboard, {
+  raiseDigitIfNeeded,
   type MathKeyboardKey,
 } from "./MathAnswerKeyboard";
 import { cn } from "@/lib/utils";
@@ -42,6 +43,7 @@ export default function MathAnswerWorkspace({
   keyboard,
 }: MathAnswerWorkspaceProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [raisedMode, setRaisedMode] = useState(false);
   /** Snapshot of what the child typed when they last checked — never overwritten. */
   const submittedRef = useRef<string>("");
   useEffect(() => {
@@ -52,6 +54,10 @@ export default function MathAnswerWorkspace({
       submittedRef.current = "";
     }
   }, [isSubmitted, isCorrect, value]);
+
+  useEffect(() => {
+    if (isSubmitted || disabled) setRaisedMode(false);
+  }, [isSubmitted, disabled]);
 
   const yourAnswer = isSubmitted
     ? submittedRef.current || value
@@ -106,6 +112,8 @@ export default function MathAnswerWorkspace({
             keys={keyboard}
             disabled={disabled || isSubmitted}
             onInsert={insertAtCursor}
+            raisedMode={raisedMode}
+            onRaisedModeChange={setRaisedMode}
           />
         ) : null}
         <input
@@ -118,9 +126,32 @@ export default function MathAnswerWorkspace({
           autoCorrect="off"
           spellCheck={false}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            if (!raisedMode) {
+              onChange(e.target.value);
+              return;
+            }
+            // Raised mode: map newly typed digits to superscripts.
+            const next = e.target.value;
+            if (next.length <= value.length) {
+              onChange(next);
+              if (/\s$/.test(next)) setRaisedMode(false);
+              return;
+            }
+            const added = next.slice(value.length);
+            const mapped = [...added].map((ch) => raiseDigitIfNeeded(ch, true)).join("");
+            const merged = value + mapped + next.slice(value.length + added.length);
+            // Prefer mapping only the inserted char(s) at the end when typing forward.
+            onChange(
+              next.length === value.length + 1
+                ? value + raiseDigitIfNeeded(added, true)
+                : merged,
+            );
+            if (/[^0-9]/.test(added)) setRaisedMode(false);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && canSubmit) onSubmit();
+            if (e.key === " " || e.key === "Escape") setRaisedMode(false);
           }}
           disabled={disabled || isSubmitted}
           placeholder="e.g. 34, 3:5, 30 km, or $165"

@@ -96,7 +96,16 @@ export function formulaProblemOnly(formula: string | undefined | null): string {
     return text;
   }
 
-  const leftLooksLikeExpression = /[\d+\-*/^×()]/.test(left);
+  // Plain numbers / place-value identities: "1,000 = 1000" — keep the whole line.
+  const leftIsPlainNumber =
+    /^\$?-?\d{1,3}(?:,\d{3})*(?:\.\d+)?(?:\s*(?:km|cm|mm|m|kg|g|ml|l|%))?$/i.test(
+      left,
+    );
+  if (leftIsPlainNumber) {
+    return text;
+  }
+
+  const leftLooksLikeExpression = /[+\-*/^×()]/.test(left);
 
   // Worked expression chains: "(…)^2 + … = 16 + 18 = 34" → before first "="
   if (leftLooksLikeExpression) {

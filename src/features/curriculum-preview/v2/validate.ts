@@ -181,7 +181,41 @@ function validateDiagram(
     if (typeof d.min !== "number" || typeof d.max !== "number") {
       errors.push(`${label}: number_line diagram requires numeric min and max`);
     }
+    if (d.count_along !== undefined && typeof d.count_along !== "boolean") {
+      errors.push(`${label}: diagram.count_along must be a boolean`);
+    }
     return;
+  }
+  if (d.kind === "ten_frame") {
+    if (typeof d.filled !== "number") {
+      errors.push(`${label}: ten_frame diagram requires numeric filled`);
+    }
+    if (
+      d.frames !== undefined &&
+      d.frames !== 1 &&
+      d.frames !== 2
+    ) {
+      errors.push(`${label}: ten_frame frames must be 1 or 2`);
+    }
+    return;
+  }
+  if (d.kind === "clock") {
+    if (typeof d.hour !== "number" || typeof d.minute !== "number") {
+      errors.push(`${label}: clock diagram requires numeric hour and minute`);
+    }
+    return;
+  }
+  if (d.kind === "count_row") {
+    if (typeof d.count !== "number") {
+      errors.push(`${label}: count_row diagram requires numeric count`);
+    }
+    if (d.count_along !== undefined && typeof d.count_along !== "boolean") {
+      errors.push(`${label}: diagram.count_along must be a boolean`);
+    }
+    return;
+  }
+  if (d.count_along !== undefined && typeof d.count_along !== "boolean") {
+    errors.push(`${label}: diagram.count_along must be a boolean`);
   }
   if (d.svg !== undefined && typeof d.svg !== "string") {
     errors.push(`${label}: diagram.svg must be a string when provided`);
@@ -255,6 +289,16 @@ function validateQuestion(
     if (!criteria?.expectedFormula || typeof criteria.expectedFormula !== "string") {
       errors.push(`${label}: formula_test requires testCriteria.expectedFormula`);
     }
+    if (q.keyboard !== undefined) {
+      if (
+        !Array.isArray(q.keyboard) ||
+        q.keyboard.some((k) => typeof k !== "string")
+      ) {
+        errors.push(`${label}: keyboard must be an array of key names`);
+      }
+    }
+  } else if (q.keyboard !== undefined) {
+    errors.push(`${label}: keyboard is only allowed on formula_test`);
   }
   if (qType === "number_line_place") {
     if (typeof q.min !== "number" || typeof q.max !== "number") {
@@ -307,6 +351,50 @@ export function validateAvatarShow(
     }
     if (row.as === undefined || typeof row.as !== "string") {
       errors.push(`${entry}: missing 'as' string`);
+    }
+    if (typeof row.say === "string" && row.say.trim() && spokenBlob) {
+      if (!spokenBlob.includes(row.say.trim().toLowerCase())) {
+        errors.push(
+          `${entry}: 'say' must appear exactly in avatar.text (or on_ask / on_correct / on_wrong / before_demo / handoff)`,
+        );
+      }
+    }
+  });
+}
+
+/** Maths-only diagram cues: each `say` must appear in avatar spoken text. */
+export function validateAvatarCues(
+  avatar: Record<string, unknown> | undefined,
+  label: string,
+  errors: string[],
+  extraSpoken: string[] = [],
+): void {
+  if (!avatar || avatar.cues === undefined) return;
+  if (!Array.isArray(avatar.cues)) {
+    errors.push(`${label}: avatar.cues must be an array of { say, do } objects`);
+    return;
+  }
+
+  const spokenBlob = [
+    ...AVATAR_SAY_FIELDS.map((key) => avatar[key]),
+    ...extraSpoken,
+  ]
+    .filter((v): v is string => typeof v === "string")
+    .join("\n")
+    .toLowerCase();
+
+  avatar.cues.forEach((item, i) => {
+    const entry = `${label}: avatar.cues[${i}]`;
+    if (!item || typeof item !== "object") {
+      errors.push(`${entry} must be an object with say and do`);
+      return;
+    }
+    const row = item as Record<string, unknown>;
+    if (!row.say || typeof row.say !== "string") {
+      errors.push(`${entry}: missing 'say' string`);
+    }
+    if (!row.do || typeof row.do !== "object" || Array.isArray(row.do)) {
+      errors.push(`${entry}: missing 'do' object`);
     }
     if (typeof row.say === "string" && row.say.trim() && spokenBlob) {
       if (!spokenBlob.includes(row.say.trim().toLowerCase())) {
@@ -433,6 +521,12 @@ function validateBeat(
       const q = b.question as Record<string, unknown> | undefined;
       if (typeof q?.question === "string") extraSpoken.push(q.question);
       validateAvatarShow(
+        b.avatar as Record<string, unknown>,
+        label,
+        errors,
+        extraSpoken,
+      );
+      validateAvatarCues(
         b.avatar as Record<string, unknown>,
         label,
         errors,

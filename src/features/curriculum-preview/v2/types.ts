@@ -7,6 +7,7 @@ import type {
 } from "../types";
 import type { CurriculumSay } from "@/data/curriculumData";
 import type { MathDiagram } from "@/utils/mathDiagram";
+import type { MathAvatarCue } from "@/utils/mathCues";
 import type { AvatarGesture } from "./avatarGesture";
 
 export type { CodeExample, FormulaExample, Question, CurriculumSay, MathDiagram };
@@ -52,6 +53,11 @@ export interface BeatAvatarLines {
    * when a `say` phrase is fully spoken, the subtitle shows `as` instead.
    */
   show?: AvatarShowReplacement[];
+  /**
+   * Maths-only: fire diagram actions when the caption reaches each `say`
+   * (Part 1 synced pictures). Coding courses omit this.
+   */
+  cues?: MathAvatarCue[];
   timing?: "with_display" | "before_display" | "after_display";
   on_ask?: string;
   on_correct?: string;

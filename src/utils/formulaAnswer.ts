@@ -62,6 +62,9 @@ const SUPERSCRIPT_DIGITS: Record<string, string> = {
   "⁹": "9",
 };
 
+const UNIT_RE =
+  /^(km|cm|mm|m|kg|g|ml|l|°|deg|percent|%|cents?|dollars?)$/i;
+
 /** Normalize learner math answers for comparison (spacing, currency, units, words). */
 export function normalizeFormulaAnswer(raw: string): string {
   let s = (raw ?? "").trim().toLowerCase();
@@ -80,15 +83,23 @@ export function normalizeFormulaAnswer(raw: string): string {
   });
   s = s.replace(/\*\*/g, "^");
 
-  // Roots / inequalities (plain spellings)
+  // Roots / pi / inequalities
   s = s.replace(/√\s*/g, "sqrt");
+  s = s.replace(/\bsqrt\s*\(/g, "sqrt(");
+  s = s.replace(/\bsqrt\s+(\d+)/g, "sqrt($1)");
+  s = s.replace(/\bsqrt(\d+)/g, "sqrt($1)");
   s = s.replace(/\bpi\b/g, "π");
-  s = s.replace(/≤/g, "<=");
-  s = s.replace(/≥/g, ">=");
-  s = s.replace(/≠/g, "!=");
+  s = s.replace(/≤|<=/g, "<=");
+  s = s.replace(/≥|>=/g, ">=");
+  s = s.replace(/≠|!=/g, "!=");
+
+  // Times / o'clock before other colon rules
+  s = s.replace(/\b(\d{1,2})\s*o['’]?clock\b/g, "$1:00");
+  s = s.replace(/\b(\d{1,2})\s*oclock\b/g, "$1:00");
+  s = s.replace(/\bhalf\s+past\s+(\d{1,2})\b/g, (_f, h: string) => `${h}:30`);
+  s = s.replace(/\b(\d{1,2})\s*[.\s]\s*(\d{2})\b/g, "$1:$2");
 
   s = s.replace(/\$/g, "");
-  // Thousands separators only (1,000 / 1,000,000) — keep coordinate commas (2,3).
   s = s.replace(/\b(\d{1,3}(?:,\d{3})+)\b/g, (m) => m.replace(/,/g, ""));
   s = s.replace(/−/g, "-");
   s = s.replace(/×/g, "*");
@@ -104,22 +115,21 @@ export function normalizeFormulaAnswer(raw: string): string {
     return `${sign * (Math.abs(w) * den + num)}/${den}`;
   });
 
-  // Thin / regular spaces between digit groups: 1 000 000 → 1000000
   s = s.replace(/(\d)\s+(?=\d)/g, "$1");
   s = s.replace(/\s+/g, " ");
 
-  // Number words → digits (whole-token)
   s = s.replace(
     /\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)\b/g,
     (word) => NUMBER_WORDS[word] ?? word,
   );
 
   s = s.replace(/\s*([+\-*/=:,^])\s*/g, "$1");
-  // Point / tuple spaces: (2, 3) → (2,3)
   s = s.replace(/\(\s*/g, "(");
   s = s.replace(/\s*\)/g, ")");
   s = s.replace(/,\s*/g, ",");
   s = s.replace(/\s*(km|cm|mm|m|kg|g|ml|l)\b/gi, " $1");
+  s = s.replace(/\s*degrees?\b/gi, "°");
+  s = s.replace(/\s*deg\b/gi, "°");
   return s.trim();
 }
 
@@ -146,9 +156,19 @@ function fractionValue(s: string): number | null {
   return null;
 }
 
+function splitNumberUnit(s: string): { num: string; unit: string } | null {
+  const m = /^(-?\d+(?:\.\d+)?)(?:\s*)([a-z%°]+)?$/i.exec(s);
+  if (!m) return null;
+  return { num: m[1]!, unit: (m[2] ?? "").toLowerCase() };
+}
+
 /** Commute simple sum terms: "3+2x" ↔ "2x+3". */
 function normalizeExpressionTerms(s: string): string {
-  if (/[()^*/]/.test(s)) return s;
+  if (/[()^*/]/.test(s) && !/^\w+\^\d+$/.test(s)) {
+    // Still allow commuting pure sums without nesting
+    if (/[()*/]/.test(s)) return s;
+  }
+  if (/[()*/]/.test(s)) return s;
   const terms: string[] = [];
   let cur = "";
   for (let i = 0; i < s.length; i++) {
@@ -169,7 +189,6 @@ function normalizeExpressionTerms(s: string): string {
     .replace(/\+-/g, "-");
 }
 
-/** Strip "x=" / "y=" style equation left side when comparing to a bare value. */
 function equationRhs(s: string): string | null {
   const m = /^[a-z][a-z0-9]*\s*=\s*(.+)$/i.exec(s);
   return m ? m[1]!.trim() : null;
@@ -179,31 +198,42 @@ function answersEqual(a: string, b: string): boolean {
   if (!a || !b) return false;
   if (a === b) return true;
 
-  // Equation vs value: "x=7" ↔ "7"
+  // Powers / roots already normalised to the same ascii form
+  if (a.replace(/\s+/g, "") === b.replace(/\s+/g, "")) return true;
+
   const aRhs = equationRhs(a);
   const bRhs = equationRhs(b);
   if (aRhs && aRhs === b) return true;
   if (bRhs && bRhs === a) return true;
   if (aRhs && bRhs && aRhs === bRhs) return true;
 
-  // Expression commute
   if (normalizeExpressionTerms(a) === normalizeExpressionTerms(b)) return true;
 
-  // Numeric / fraction / percent equivalence
   const va = fractionValue(a);
   const vb = fractionValue(b);
   if (va != null && vb != null && Math.abs(va - vb) < 1e-9) return true;
 
-  // Equivalent fractions by cross-multiply (exact)
   const fa = parseFraction(a);
   const fb = parseFraction(b);
   if (fa && fb && fa.n * fb.d === fb.n * fa.d) return true;
+
+  // Units: bare number matches number+unit unless units both present and differ
+  const ua = splitNumberUnit(a);
+  const ub = splitNumberUnit(b);
+  if (ua && ub && ua.num === ub.num) {
+    const unitA = ua.unit;
+    const unitB = ub.unit;
+    if (!unitA || !unitB) return true;
+    if (unitA === unitB) return true;
+    if (UNIT_RE.test(unitA) && UNIT_RE.test(unitB) && unitA === unitB) return true;
+  }
 
   const numA = parseFloat(a.replace(/[^\d.-]/g, ""));
   const numB = parseFloat(b.replace(/[^\d.-]/g, ""));
   if (!Number.isNaN(numA) && !Number.isNaN(numB) && numA === numB) {
     const unitA = a.replace(/[\d.\s-]/g, "");
     const unitB = b.replace(/[\d.\s-]/g, "");
+    if (!unitA || !unitB) return true;
     return unitA === unitB;
   }
 

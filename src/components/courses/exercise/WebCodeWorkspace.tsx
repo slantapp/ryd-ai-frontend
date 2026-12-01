@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, Lock, Maximize2, Minimize2, Play, RotateCcw, Send } from "lucide-react";
 import Split from "react-split";
 import { MonacoEditorLazy } from "./MonacoEditorLazy";
@@ -93,6 +93,8 @@ export default function WebCodeWorkspace({
 }: WebCodeWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<WebEditorTab>(initialTab);
   const [previewLines, setPreviewLines] = useState<string[]>([]);
+  const activeTabRef = useRef(activeTab);
+  const sourcesRef = useRef(sources);
   const isMdUp = useMinWidthMd();
   const stackPreview = compactMobile && !isMdUp;
   const twoButtonMode = typeof onTryOut === "function";
@@ -105,12 +107,31 @@ export default function WebCodeWorkspace({
   }, [initialTab]);
 
   useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
+  useEffect(() => {
+    sourcesRef.current = sources;
+  }, [sources]);
+
+  useEffect(() => {
     setPreviewLines([]);
   }, [previewRefreshKey]);
 
   const updatePane = (tab: WebEditorTab, value: string) => {
     if (locked.has(tab)) return;
-    onSourcesChange({ ...sources, [tab]: value });
+    onSourcesChange({ ...sourcesRef.current, [tab]: value });
+  };
+
+  /**
+   * Monaco reuses one model when only `value`/`language` change. On tab switch it
+   * can fire onChange with the previous pane's text (e.g. JS) after `activeTab`
+   * already moved to HTML/CSS — which overwrote those starters. Remount per tab
+   * (`key` + `path`) and ignore any change that is not for the visible tab.
+   */
+  const handleEditorChange = (value: string | undefined) => {
+    const tab = activeTabRef.current;
+    updatePane(tab, value ?? "");
   };
 
   const activeConfig =
@@ -296,9 +317,11 @@ export default function WebCodeWorkspace({
       >
         <div className="min-h-0 overflow-hidden">
           <MonacoEditorLazy
+            key={activeTab}
+            path={`inmemory://ryd-web/${activeTab}`}
             language={activeConfig.monaco}
             value={sources[activeTab]}
-            onChange={(value) => updatePane(activeTab, value || "")}
+            onChange={handleEditorChange}
             height="100%"
             options={{ readOnly: locked.has(activeTab) }}
           />

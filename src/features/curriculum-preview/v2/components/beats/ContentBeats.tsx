@@ -39,7 +39,15 @@ export function SpeakBeatView({ beat }: { beat: SpeakBeat }) {
   );
 }
 
-export function DisplayBeatView({ beat }: { beat: DisplayBeat }) {
+export function DisplayBeatView({
+  beat,
+  cueState,
+  cueDriven,
+}: {
+  beat: DisplayBeat;
+  cueState?: import("@/utils/mathCues").MathDiagramCueState | null;
+  cueDriven?: boolean;
+}) {
   const meta = phaseMeta(beat.phase);
   return (
     <Panel label={meta?.label ?? "Learn"}>
@@ -50,10 +58,14 @@ export function DisplayBeatView({ beat }: { beat: DisplayBeat }) {
       )}
       {beat.diagram ? (
         <div className="mb-3">
-          <MathDiagram diagram={beat.diagram} />
+          <MathDiagram
+            diagram={beat.diagram}
+            cueState={cueState}
+            cueDriven={cueDriven}
+          />
         </div>
       ) : null}
-      <RichBody text={beat.body} />
+      <RichBody text={beat.body} highlightRow={cueState?.tableRow ?? null} />
     </Panel>
   );
 }

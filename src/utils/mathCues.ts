@@ -150,6 +150,40 @@ export function buildCountAlongCues(
 }
 
 /**
+ * Cue indices whose `say` has fully appeared in the live spoken-so-far text
+ * (same stream the subtitle / `avatar.show` swaps use). Cues fire in order.
+ */
+export function cueIndicesDueInSpoken(
+  spokenSoFar: string,
+  cues: MathAvatarCue[],
+  alreadyFired: ReadonlySet<number>,
+): number[] {
+  if (!spokenSoFar?.trim() || !cues.length) return [];
+  const lower = spokenSoFar.toLowerCase();
+  const due: number[] = [];
+  let searchFrom = 0;
+  for (let i = 0; i < cues.length; i++) {
+    const say = cues[i]?.say?.trim() ?? "";
+    if (!say) continue;
+    const needle = say.toLowerCase();
+    let at = lower.indexOf(needle, searchFrom);
+    let matchedLen = needle.length;
+    // TTS / subtitle often drops trailing punctuation on the cue phrase.
+    if (at < 0) {
+      const stripped = needle.replace(/[.,!?;:]+$/g, "").trim();
+      if (stripped && stripped !== needle) {
+        at = lower.indexOf(stripped, searchFrom);
+        matchedLen = stripped.length;
+      }
+    }
+    if (at < 0) break;
+    searchFrom = at + matchedLen;
+    if (!alreadyFired.has(i)) due.push(i);
+  }
+  return due;
+}
+
+/**
  * Segment avatar text for cue timing (fallback when no word timestamps).
  * Speaks pieces in order; fire cue i when piece i+1 starts (after piece i's say).
  */

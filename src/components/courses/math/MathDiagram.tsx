@@ -95,23 +95,54 @@ export default function MathDiagram({
     );
   }
 
+  // Check for reduced motion preference
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+  // Animate the wrapper instead of swapping the img key - smoother transitions
+  const isAnimating = cueDriven && cueState != null;
+  const hasHighlight = cueState?.highlight != null || cueState?.hopTo != null || cueState?.fill != null;
+
   return (
     <figure className={cn("min-w-0", className)}>
-      <img
-        src={src}
-        alt={diagramAlt(diagram)}
+      <div
         className={cn(
-          "mx-auto max-h-72 w-full max-w-full rounded-lg border border-primary/10 bg-white object-contain transition-transform duration-300",
-          cueState?.highlight ? "scale-[1.01]" : undefined,
+          "relative overflow-hidden rounded-lg border border-primary/10 bg-white",
+          !prefersReducedMotion && "transition-transform duration-300 ease-out",
+          isAnimating && hasHighlight && !prefersReducedMotion
+            ? "scale-[1.01] shadow-md shadow-primary/10"
+            : "",
         )}
-      />
+      >
+        <img
+          src={src}
+          alt={diagramAlt(diagram)}
+          className={cn(
+            "mx-auto max-h-72 w-full max-w-full object-contain",
+            !prefersReducedMotion && "transition-opacity duration-200 ease-out",
+          )}
+        />
+        {/* Subtle pulse overlay on state change for visual feedback */}
+        {isAnimating && hasHighlight && !prefersReducedMotion && (
+          <div
+            key={`pulse-${cueState?.highlight ?? cueState?.hopTo ?? cueState?.fill}`}
+            className="pointer-events-none absolute inset-0 animate-pulse-once rounded-lg bg-primary/5"
+          />
+        )}
+      </div>
       {diagram.alt ? (
         <figcaption className="mt-1.5 text-center text-xs text-gray-500">
           {diagram.alt}
         </figcaption>
       ) : null}
       {cueState?.label ? (
-        <p className="mt-1 text-center text-sm font-semibold text-gray-800">
+        <p
+          className={cn(
+            "mt-1.5 text-center text-sm font-semibold text-gray-800",
+            !prefersReducedMotion && "animate-fade-in",
+          )}
+        >
           {cueState.label}
         </p>
       ) : null}

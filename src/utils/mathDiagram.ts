@@ -140,17 +140,27 @@ export function buildNumberLineSvg(
 
   if (cueDriven) {
     const frogAt = hopTo ?? frogStart;
-    // Draw completed hop arcs from start → frogAt
+    // Draw completed hop arcs from start → frogAt with gradient coloring
+    let hopCount = 0;
     for (let n = frogStart; n < frogAt - 1e-9; n += step) {
+      hopCount++;
       const x1 = xAt(n);
       const x2 = xAt(n + step);
       const mid = (x1 + x2) / 2;
+      // Arcs get progressively more saturated/visible
+      const opacity = 0.4 + (hopCount / Math.max(1, (frogAt - frogStart) / step)) * 0.6;
       jumps +=
-        `<path d="M ${x1} ${axisY - 10} Q ${mid} ${axisY - 38} ${x2} ${axisY - 10}" fill="none" stroke="#ea580c" stroke-width="2.5"/>`;
+        `<path d="M ${x1} ${axisY - 12} Q ${mid} ${axisY - 42} ${x2} ${axisY - 12}" fill="none" stroke="#ea580c" stroke-width="3" stroke-opacity="${opacity.toFixed(2)}" stroke-linecap="round"/>` +
+        `<circle cx="${x2}" cy="${axisY - 12}" r="4" fill="#ea580c" fill-opacity="${opacity.toFixed(2)}"/>`;
     }
     const fx = xAt(frogAt);
+    // Frog with shadow/glow effect
     marks =
-      `<text x="${fx}" y="${axisY - 14}" text-anchor="middle" font-size="22">🐸</text>`;
+      `<circle cx="${fx}" cy="${axisY - 18}" r="16" fill="#dcfce7" fill-opacity="0.8"/>` +
+      `<text x="${fx}" y="${axisY - 14}" text-anchor="middle" font-size="26">🐸</text>` +
+      // Highlight the number where frog landed
+      `<rect x="${fx - 14}" y="${axisY + 14}" width="28" height="22" rx="4" fill="#2563eb"/>` +
+      `<text x="${fx}" y="${axisY + 29}" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">${frogAt}</text>`;
   } else {
     marks = (d.marks ?? [])
       .map((m) => {
@@ -248,10 +258,10 @@ export function buildTenFrameSvg(
   );
 }
 
-/** Analogue clock face. */
+/** Analogue clock face with optional passed-time shading (mockup 2, scene 4). */
 export function buildClockSvg(
   d: MathDiagramClock,
-  opts?: { timeOverride?: string | null },
+  opts?: { timeOverride?: string | null; showPassedTime?: boolean },
 ): string {
   let hour = Number(d.hour) || 0;
   let minute = Number(d.minute) || 0;
@@ -274,13 +284,32 @@ export function buildClockSvg(
   const mx = cx + Math.cos(rad(minuteAngle)) * (r * 0.72);
   const my = cy + Math.sin(rad(minuteAngle)) * (r * 0.72);
 
+  // Passed time wedge (from 12 o'clock to current minute position)
+  let passedWedge = "";
+  if (minute > 0 || hour > 0) {
+    const startAngle = -90; // 12 o'clock
+    const endAngle = minuteAngle;
+    const sweepAngle = endAngle - startAngle;
+    const largeArc = Math.abs(sweepAngle) > 180 ? 1 : 0;
+    const sweepDir = sweepAngle >= 0 ? 1 : 0;
+    const x1 = cx + Math.cos(rad(startAngle)) * (r - 16);
+    const y1 = cy + Math.sin(rad(startAngle)) * (r - 16);
+    const x2 = cx + Math.cos(rad(endAngle)) * (r - 16);
+    const y2 = cy + Math.sin(rad(endAngle)) * (r - 16);
+    // Draw a wedge from center to arc
+    passedWedge = `<path d="M ${cx} ${cy} L ${x1} ${y1} A ${r - 16} ${r - 16} 0 ${largeArc} ${sweepDir} ${x2} ${y2} Z" fill="#dbeafe" fill-opacity="0.6"/>`;
+  }
+
   const ticks: string[] = [];
   for (let i = 0; i < 60; i++) {
     const a = rad(i * 6 - 90);
     const outer = r - 2;
     const inner = i % 5 === 0 ? r - 14 : r - 8;
+    // Highlight passed tick marks
+    const tickMinute = i;
+    const isPassed = minute > 0 && tickMinute <= minute;
     ticks.push(
-      `<line x1="${cx + Math.cos(a) * inner}" y1="${cy + Math.sin(a) * inner}" x2="${cx + Math.cos(a) * outer}" y2="${cy + Math.sin(a) * outer}" stroke="#0f172a" stroke-width="${i % 5 === 0 ? 3 : 1.5}"/>`,
+      `<line x1="${cx + Math.cos(a) * inner}" y1="${cy + Math.sin(a) * inner}" x2="${cx + Math.cos(a) * outer}" y2="${cy + Math.sin(a) * outer}" stroke="${isPassed && i % 5 === 0 ? "#2563eb" : "#0f172a"}" stroke-width="${i % 5 === 0 ? 3 : 1.5}"/>`,
     );
   }
 
@@ -290,8 +319,11 @@ export function buildClockSvg(
       const a = rad(n * 30 - 90);
       const tx = cx + Math.cos(a) * (r - 28);
       const ty = cy + Math.sin(a) * (r - 28);
+      // Highlight passed hours
+      const hourNum = n;
+      const isPassed = hour >= hourNum || (hour === 0 && n === 12 && minute > 0);
       nums.push(
-        `<text x="${tx}" y="${ty + 5}" text-anchor="middle" font-size="16" font-family="system-ui,sans-serif" font-weight="700" fill="#0f172a">${n}</text>`,
+        `<text x="${tx}" y="${ty + 5}" text-anchor="middle" font-size="16" font-family="system-ui,sans-serif" font-weight="700" fill="${isPassed ? "#1d4ed8" : "#0f172a"}">${n}</text>`,
       );
     }
   }
@@ -299,6 +331,7 @@ export function buildClockSvg(
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" role="img">` +
     `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" stroke="#0f172a" stroke-width="4"/>` +
+    passedWedge +
     ticks.join("") +
     nums.join("") +
     `<line x1="${cx}" y1="${cy}" x2="${hx}" y2="${hy}" stroke="#0f172a" stroke-width="5" stroke-linecap="round"/>` +
@@ -308,7 +341,7 @@ export function buildClockSvg(
   );
 }
 
-/** Row of emoji / items for counting along. */
+/** Row of emoji / items for counting along (mockup 1, scene 1). */
 export function buildCountRowSvg(
   d: MathDiagramCountRow,
   opts?: { highlight?: number | null; total?: boolean },
@@ -317,32 +350,51 @@ export function buildCountRowSvg(
   const item = d.item || "🍎";
   const highlight = opts?.highlight ?? null;
   const showTotal = opts?.total === true;
-  const cell = 52;
-  const width = Math.max(120, count * cell + 24);
-  const height = showTotal ? 100 : 80;
+  const cell = 56;
+  const width = Math.max(140, count * cell + 32);
+  const height = showTotal ? 110 : 90;
   const parts: string[] = [];
+  
+  // Add SVG filter for glow effect on active item
+  parts.push(`<defs>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>`);
+  
   for (let i = 1; i <= count; i++) {
-    const x = 12 + (i - 0.5) * cell;
+    const x = 16 + (i - 0.5) * cell;
     // Total reveal: every item full colour with its badge (mockup 1).
     const active = !showTotal && highlight != null && i === highlight;
-    const counted =
-      showTotal || (highlight != null && i <= highlight);
+    const counted = showTotal || (highlight != null && i <= highlight);
     const faded = !showTotal && highlight != null && i > highlight;
-    const scale = active ? 1.35 : 1;
-    const opacity = faded ? 0.35 : 1;
+    const scale = active ? 1.4 : counted ? 1.05 : 1;
+    const opacity = faded ? 0.3 : 1;
+    const y = active ? 42 : 46; // Active item pops up slightly
+    
     parts.push(
-      `<g transform="translate(${x} 44) scale(${scale})" opacity="${opacity}">` +
+      `<g transform="translate(${x} ${y}) scale(${scale})" opacity="${opacity}"${active ? ' filter="url(#glow)"' : ""}>` +
+        // Background circle for active item
+        (active ? `<circle cx="0" cy="0" r="28" fill="#fef3c7"/>` : "") +
         `<text text-anchor="middle" dominant-baseline="central" font-size="36">${escapeXml(item)}</text>` +
         (counted
-          ? `<circle cx="0" cy="0" r="26" fill="none" stroke="#eab308" stroke-width="3"/>` +
-            `<text y="-34" text-anchor="middle" font-size="14" font-weight="700" fill="#b45309">${i}</text>`
+          ? `<circle cx="0" cy="0" r="26" fill="none" stroke="${active ? "#f59e0b" : "#eab308"}" stroke-width="${active ? 4 : 3}"/>` +
+            `<circle cx="0" cy="-36" r="12" fill="${active ? "#f59e0b" : "#fbbf24"}"/>` +
+            `<text y="-36" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="800" fill="#fff">${i}</text>`
           : "") +
         `</g>`,
     );
   }
   if (showTotal) {
+    // Total badge at the bottom
+    const totalX = width / 2;
     parts.push(
-      `<text x="${width / 2}" y="${height - 12}" text-anchor="middle" font-size="22" font-weight="800" fill="#0f172a">${count}</text>`,
+      `<rect x="${totalX - 40}" y="${height - 28}" width="80" height="26" rx="13" fill="#0f172a"/>` +
+      `<text x="${totalX}" y="${height - 11}" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">Total: ${count}</text>`,
     );
   }
   return (

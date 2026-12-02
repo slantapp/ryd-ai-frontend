@@ -374,7 +374,7 @@ This temporary demo key is **browser-visible**, even though the audio request us
 
 ### `display` — read on screen
 
-**You write:** `body` (required), optional `title`, optional `avatar.text`, optional `speak_body`, optional `avatar.timing`
+**You write:** `body` (required), optional `title`, optional `avatar.text`, optional `speak_body`, optional `avatar.timing`, optional `diagram`
 
 | Field | Effect |
 |-------|--------|
@@ -382,6 +382,7 @@ This temporary demo key is **browser-visible**, even though the audio request us
 | `speak_body: true` (default) | Avatar reads the body aloud |
 | `avatar.timing: "before_display"` | Avatar line is spoken **before** title/body |
 | `avatar.timing: "with_display"` (default) | Avatar line is spoken **after** title/body |
+| `diagram` | Optional maths picture on the card (see [Maths diagrams and synced cues](#maths-diagrams-and-synced-cues)) |
 
 **Note:** `after_display` exists in the type definition but is **not implemented** in the player yet — use `before_display` or `with_display`.
 
@@ -402,6 +403,103 @@ This temporary demo key is **browser-visible**, even though the audio request us
   "advance": "manual"
 }
 ```
+
+---
+
+### Maths diagrams and synced cues
+
+**Maths courses only** (`curriculum.category` is `mathematics` or `math`). Coding courses stay unchanged even if these fields are present.
+
+Use a built-in `diagram` on `display` or `question` beats, then move the picture **as she speaks** with `avatar.cues` or `count_along`.
+
+#### Diagram kinds (drawn by the player)
+
+| `kind` | Required fields | Optional | Cue actions |
+|--------|-----------------|----------|-------------|
+| `count_row` | `count` | `item` (emoji, default 🍎), `alt`, `count_along` | `highlight`, `total`, `add`, `take_away` |
+| `number_line` | `min`, `max` | `step`, `frog`, `marks`, `jumps`, `alt`, `count_along` | `hop_to`, `jump`, `mark` |
+| `ten_frame` | `filled` | `frames` (1\|2), `color`, `alt`, `count_along` | `fill`, `highlight`, `label` |
+| `clock` | `hour`, `minute` | `show_numbers`, `alt` | `set_time` (`"3:30"`) — shaded passed time |
+| `balance` | — | `left`, `right`, `tip` (-1\|0\|1), `alt` | `add_left`, `add_right`, `level` |
+| `base_ten` | — | `tens`, `ones`, `alt` | `group`, `tens`, `ones` |
+| `svg` | `svg`, `alt` | — | Static (no cue animation) |
+
+#### `avatar.cues`
+
+Same idea as `avatar.show`: each cue fires when the live subtitle / spoken-so-far text reaches its `say` phrase.
+
+```json
+{
+  "id": "count_apples",
+  "type": "display",
+  "phase": "teach",
+  "title": "Count the apples",
+  "body": "",
+  "speak_body": false,
+  "diagram": { "kind": "count_row", "item": "🍎", "count": 5 },
+  "avatar": {
+    "timing": "with_display",
+    "text": "Let's count the apples together. One, two, three, four, five. There are five apples.",
+    "cues": [
+      { "say": "One", "do": { "highlight": 1 } },
+      { "say": "two", "do": { "highlight": 2 } },
+      { "say": "three", "do": { "highlight": 3 } },
+      { "say": "four", "do": { "highlight": 4 } },
+      { "say": "five.", "do": { "highlight": 5 } },
+      { "say": "There are five apples", "do": { "total": true } }
+    ]
+  },
+  "advance": "manual"
+}
+```
+
+Rules:
+
+- Each `say` must appear word-for-word in the spoken line (`avatar.text` on display; `avatar.text` / `on_ask` on questions).
+- Cues fire **in order**, once each.
+- Pictures start in a **before** state (empty highlights, frog on `frog` / `min`, empty ten frame).
+- Each `do` is an absolute state (`hop_to: 3`, `fill: 7`), not “one more step”.
+- Skip / early Continue applies every remaining cue so the final picture shows.
+- Markdown tables in `body` can use `{ "do": { "table_row": 1 } }` (1-based **data** rows — the first body row after the header is `1`).
+
+#### `count_along: true`
+
+Shortcut on `count_row`, `number_line`, or `ten_frame`. The player finds number words in the spoken text (`one`…`twenty`, and `one hop` / `two hops`) and builds cues automatically. If both `count_along` and `cues` are set, **explicit `cues` win**.
+
+```json
+"diagram": {
+  "kind": "number_line",
+  "min": 0,
+  "max": 5,
+  "frog": 0,
+  "count_along": true
+},
+"avatar": {
+  "text": "Watch the frog. One hop, two hops, three hops."
+}
+```
+
+#### Maths answer keyboard (`formula_test`)
+
+On `formula_test` questions, optional `keyboard` shows tap buttons above the answer box:
+
+| Name | Button | Inserts / mode |
+|------|--------|----------------|
+| `square` | x² | superscript 2 |
+| `power` | xⁿ | raised-digit mode |
+| `root` | √ | √ |
+| `pi` | π | π |
+| `minus`, `times`, `divide` | − × ÷ | symbols |
+| `fraction` | a/b | `/` |
+| `le`, `ge`, `ne` | ≤ ≥ ≠ | symbols |
+| `degree`, `percent` | ° % | symbols |
+
+`x^2`, `x**2`, and `x²` are marked the same. No `keyboard` field means no button row.
+
+Working samples:
+
+- [`CURRICULUM_V2_MATHS_SAMPLE.json`](./CURRICULUM_V2_MATHS_SAMPLE.json) — short authoring sample (bundled into the downloadable template)
+- Staff check course: `docs/Maths Done Features Check.json` in the monorepo docs folder
 
 ---
 
@@ -811,14 +909,15 @@ Authors should **preview** before publishing to hear speech, test code runs, and
 2. **Chunk explanations** — several short `display` beats beat one giant paragraph.
 3. **Use `speak_body: false`** on long display bodies; let `avatar.text` carry the narration.
 4. **Use `avatar.show`** when a spoken phrase should look like math or code in the subtitle (`say` must match the spoken words exactly).
-5. **Check understanding early** — put a `question` beat before a hard `code_demo` if needed.
-6. **Pause after demos** — give learners time to absorb (`keep_previous` keeps code visible).
-7. **End with recap + bridge** — feels like a real class ending.
-8. **Stable beat IDs** — used by the skip panel in preview; don’t rename casually.
-9. **Unique lesson IDs** — prefix with module: `module_02__lesson_03`.
-10. **`starterCode` on code tests** — skeleton with comments, not the full answer.
-11. **`solutionCode` on code tests** — exact practice answer for View correct answer. Always add it when `expectedCode` starts with `regex:` or when the teach demo theme differs from practice (Ada vs Leo, etc.). It must pass `expectedCode`.
-12. **Set `schema_version: 2`** on the root object.
+5. **Maths pictures:** use `diagram` + `avatar.cues` or `count_along` so the picture moves on the word that names it (`category: "mathematics"` only).
+6. **Check understanding early** — put a `question` beat before a hard `code_demo` if needed.
+7. **Pause after demos** — give learners time to absorb (`keep_previous` keeps code visible).
+8. **End with recap + bridge** — feels like a real class ending.
+9. **Stable beat IDs** — used by the skip panel in preview; don’t rename casually.
+10. **Unique lesson IDs** — prefix with module: `module_02__lesson_03`.
+11. **`starterCode` on code tests** — skeleton with comments, not the full answer.
+12. **`solutionCode` on code tests** — exact practice answer for View correct answer. Always add it when `expectedCode` starts with `regex:` or when the teach demo theme differs from practice (Ada vs Leo, etc.). It must pass `expectedCode`.
+13. **Set `schema_version: 2`** on the root object.
 
 See also: [CURRICULUM_CODE_TEST_CONTRACT.md](./CURRICULUM_CODE_TEST_CONTRACT.md) — field meanings, View Answer rules, and teacher checklist.
 
@@ -904,8 +1003,10 @@ Preview validation highlights:
 - Every beat has `id`, `type`, and `advance`
 - `speak` requires `avatar.text`
 - `avatar.show` is optional; each item needs `say` and `as`, and `say` must appear in the spoken line
-- `display` requires `body`
+- `avatar.cues` is optional (maths); each item needs `say` and `do`, and `say` must appear in the spoken line
+- `display` requires `body`; optional `diagram` must have a valid `kind`
 - `question` requires a valid question object (`code_example` and `starterCode` are **optional** on `code_test`)
+- `formula_test` may include `keyboard` (array of button names); other question types must not
 - `code_demo` / `formula_demo` require their example objects (`code` + `language`, or `formula`)
 - `recap` requires `points[]`
 - `bridge` requires `next` (string or `null`)

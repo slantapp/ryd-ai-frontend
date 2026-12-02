@@ -388,6 +388,31 @@
                 "advance": "manual"
               },
               {
+                "id": "synced_count_row",
+                "type": "display",
+                "phase": "teach",
+                "title": "Count along a row",
+                "body": "Pictures can move with her words using `avatar.cues` (maths courses).",
+                "speak_body": false,
+                "diagram": {
+                  "kind": "count_row",
+                  "item": "🍎",
+                  "count": 3,
+                  "alt": "Three apples"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Count with me. One, two, three. There are three apples.",
+                  "cues": [
+                    { "say": "One", "do": { "highlight": 1 } },
+                    { "say": "two", "do": { "highlight": 2 } },
+                    { "say": "three.", "do": { "highlight": 3 } },
+                    { "say": "There are three apples", "do": { "total": true } }
+                  ]
+                },
+                "advance": "manual"
+              },
+              {
                 "id": "formula_demo",
                 "type": "formula_demo",
                 "phase": "teach",
@@ -440,8 +465,9 @@
                 "question": {
                   "id": "q_math_formula",
                   "type": "formula_test",
-                  "question": "Evaluate (6 - 2)^2 + (-3)^2 x 2.",
+                  "question": "Evaluate (6 - 2)^2 + (-3)^2 x 2. You can type 34, or use the keyboard buttons on similar questions.",
                   "explanation": "Bracket: 4. Square: 16 and 9. Multiply: 18. Add: 34.",
+                  "keyboard": ["square", "power", "root", "pi"],
                   "formula_example": {
                     "formula": "(6 - 2)^2 + (-3)^2 x 2 = 34",
                     "subject": "mathematics"

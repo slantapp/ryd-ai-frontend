@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   applyCueAction,
   buildCountAlongCues,
+  cueIndicesDueInSpoken,
   initialCueState,
   segmentTextByCues,
 } from "./mathCues.ts";
@@ -49,4 +50,24 @@ test("take_away reduces fill", () => {
   let state = applyCueAction(initialCueState({}), { fill: 8 });
   state = applyCueAction(state, { take_away: 3 });
   assert.equal(state.fill, 5);
+});
+
+test("cueIndicesDueInSpoken fires in order from spoken-so-far", () => {
+  const cues = [
+    { say: "One", do: { highlight: 1 } },
+    { say: "two", do: { highlight: 2 } },
+    { say: "five.", do: { highlight: 5 } },
+  ];
+  const fired = new Set<number>();
+  assert.deepEqual(
+    cueIndicesDueInSpoken("Let's count. One, two", cues, fired),
+    [0, 1],
+  );
+  fired.add(0);
+  fired.add(1);
+  // Trailing punctuation on cue may be missing in the subtitle stream.
+  assert.deepEqual(
+    cueIndicesDueInSpoken("Let's count. One, two, three, four, five There are", cues, fired),
+    [2],
+  );
 });

@@ -16,7 +16,9 @@ import {
   extractCurriculumV2Data,
   isCurriculumV2,
   sampleV2CurriculumJSON,
+  sampleV2MathsCurriculumJSON,
   V2_TEMPLATE_FILENAME,
+  V2_MATHS_SAMPLE_FILENAME,
   validateCurriculumV2,
   type PreviewLoadResult,
 } from "../v2";
@@ -468,8 +470,10 @@ export function FileUploader({
               </span>
             </div>
             <p className="mb-4 text-sm text-teal-900/80">
-              One template with every sample scenario: JavaScript lessons, a formula
-              and media beat, live subtitles, Python Turtle, and avatar gestures.
+              One coding template with every sample scenario: JavaScript lessons, a
+              formula and media beat, live subtitles, Python Turtle, and avatar
+              gestures. Download the maths sample separately for synced pictures
+              (`avatar.cues` / `count_along`).
             </p>
             <div className="flex flex-wrap gap-3">
               <button
@@ -481,6 +485,19 @@ export function FileUploader({
               >
                 <Download className="h-4 w-4" />
                 Download template
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleDownloadV2Sample(
+                    sampleV2MathsCurriculumJSON,
+                    V2_MATHS_SAMPLE_FILENAME,
+                  )
+                }
+                className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-amber-700"
+              >
+                <Download className="h-4 w-4" />
+                Download maths sample
               </button>
               <button
                 type="button"

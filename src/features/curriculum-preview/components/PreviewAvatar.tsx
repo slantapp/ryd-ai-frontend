@@ -154,6 +154,8 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
   const [awaitingSpeech, setAwaitingSpeech] = useState(false);
   const [hasPendingSpeech, setHasPendingSpeech] = useState(false);
   const [currentSubtitle, setCurrentSubtitle] = useState("");
+  /** Raw spoken-so-far from the avatar (before `avatar.show` subtitle swaps). */
+  const [spokenProgress, setSpokenProgress] = useState("");
   const [localInstructor, setLocalInstructor] =
     useState<InstructorType>("woman");
 
@@ -311,6 +313,7 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
     setIsSpeaking(true);
     setAwaitingSpeech(true);
     setCurrentSubtitle("");
+    setSpokenProgress("");
 
     // Keep the AudioContext alive inside this tap (WebKit autoplay policy).
     void avatar.resumeAudioContext?.().catch(() => {
@@ -362,6 +365,7 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
       setIsSpeaking(false);
       setIsPaused(false);
       setCurrentSubtitle("");
+      setSpokenProgress("");
     } catch (error) {
       console.warn("Error stopping speech:", error);
     }
@@ -421,6 +425,7 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
     setIsSpeaking(false);
     setIsPaused(false);
     setCurrentSubtitle("");
+    setSpokenProgress("");
     rewindTracker.reset();
     const hadQueuedSpeech = pendingSpeechQueueRef.current.length > 0;
     flushNextQueuedSpeech();
@@ -464,6 +469,7 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
     setIsSpeaking(false);
     setIsPaused(false);
     setCurrentSubtitle("");
+    setSpokenProgress("");
 
     skipTimerRef.current = window.setTimeout(() => {
       skipTimerRef.current = null;
@@ -475,6 +481,7 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
   const handleSubtitle = useCallback(
     (text: string) => {
       rewindTracker.noteSubtitle(text);
+      setSpokenProgress(text);
       setCurrentSubtitle(applySubtitleShow(text, activeShowRef.current));
     },
     [rewindTracker],
@@ -586,6 +593,7 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
     rewindSpeaking,
     skipSpeaking,
     currentSubtitle,
+    spokenProgress,
     selectedInstructor,
     setSelectedInstructor,
     showMobileAudioUnlock,

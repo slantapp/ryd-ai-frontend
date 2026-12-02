@@ -7,6 +7,7 @@ This document is for **backend engineers** implementing upload validation for **
 - Author guide: [`CURRICULUM_V2_GUIDE.md`](./CURRICULUM_V2_GUIDE.md)
 - Working JSON: [`CURRICULUM_V2_SAMPLE.json`](./CURRICULUM_V2_SAMPLE.json)
 - Subtitle `show` sample: [`CURRICULUM_V2_CAPTION_SAMPLE.json`](./CURRICULUM_V2_CAPTION_SAMPLE.json)
+- Maths synced pictures sample: [`CURRICULUM_V2_MATHS_SAMPLE.json`](./CURRICULUM_V2_MATHS_SAMPLE.json)
 
 **Frontend reference implementation:** `src/features/curriculum-preview/v2/validate.ts`
 
@@ -183,9 +184,11 @@ Every beat object:
 | `body` | **Yes** | |
 | `title` | No | |
 | `speak_body` | No | `true` (authors should set `false` for long bodies) |
+| `diagram` | No | Maths picture (`kind` required when present). Kinds: `svg`, `number_line`, `ten_frame`, `clock`, `count_row`, `balance`, `base_ten`, or other with optional `svg` fallback |
 | `avatar.text` | No | |
 | `avatar.timing` | No | `with_display` — `after_display` **not implemented** |
 | `avatar.show` | No | Applies to spoken lines + body when `speak_body` is true |
+| `avatar.cues` | No | Maths only: `[{ say, do }]` — each `say` must appear in spoken text; `do` is an object of cue actions (`highlight`, `hop_to`, `fill`, `table_row`, `set_time`, …) |
 
 ### `media`
 
@@ -305,15 +308,17 @@ Shared across v1 and v2.
 
 | Field | Required | By type |
 |-------|----------|---------|
-| `type` | **Yes** | `multiple_choice` \| `true_false` \| `code_test` \| `formula_test` |
+| `type` | **Yes** | `multiple_choice` \| `true_false` \| `code_test` \| `formula_test` \| `number_line_place` |
 | `question` | **Yes** | Prompt text |
 | `id` | No | |
 | `options` | No* | *Required in practice for MC — app needs options to render |
-| `answer` | No* | *Required in practice for MC/TF |
+| `answer` | No* | *Required in practice for MC/TF / `number_line_place` |
 | `explanation` | No | Shown/spoken on success or after retries |
+| `diagram` | No | Same shape as display `diagram` (maths synced pictures) |
+| `keyboard` | No | **`formula_test` only** — array of button names (`square`, `power`, `root`, `pi`, …) |
 | `code_example` | No | Optional worked demo before `code_test` |
 | `formula_example` | No | Optional demo before `formula_test` |
-| `testCriteria` | No | See below |
+| `testCriteria` | No | See below (`accept[]` allowed for alternate formula answers) |
 
 ### `testCriteria` (all optional keys)
 
@@ -354,6 +359,33 @@ Optional on any beat with `avatar`.
 **Validation:** If `show` is provided, validate each `say` is a substring of the beat’s spoken fields (case-insensitive match is OK for backend). **Do not require `show` on any beat.**
 
 Applies to: `text`, `on_ask`, `on_correct`, `on_wrong`, `before_demo`, `handoff`, and `display.body` when `speak_body` is true.
+
+---
+
+## Maths picture cues (`avatar.cues`)
+
+Optional on beats with `avatar` (maths courses use them in the player). Same timing stream as `avatar.show`.
+
+```json
+"avatar": {
+  "text": "Let's count. One, two, three.",
+  "cues": [
+    { "say": "One", "do": { "highlight": 1 } },
+    { "say": "two", "do": { "highlight": 2 } },
+    { "say": "three", "do": { "highlight": 3 } }
+  ]
+}
+```
+
+| Field | Required | Rule |
+|-------|----------|------|
+| `cues` | No | Omit when the picture is static |
+| `cues[].say` | Yes **if `cues` present** | Must appear in spoken text |
+| `cues[].do` | Yes **if `cues` present** | Object of absolute cue actions |
+
+Also accept `diagram.count_along: true` on `count_row` / `number_line` / `ten_frame` (boolean). Explicit `cues` win over `count_along`.
+
+**Do not require `cues` or `count_along` on any beat.**
 
 ---
 

@@ -96,6 +96,7 @@ export default function CourseDetailsV2() {
     rewindSpeaking,
     skipSpeaking,
     currentSubtitle,
+    spokenProgress,
     isInstructorWaiting,
     showMobileAudioUnlock,
     unlockMobileAudio,
@@ -545,6 +546,7 @@ export default function CourseDetailsV2() {
             onRewind={rewindSpeaking}
             onSkip={skipSpeaking}
             currentSubtitle={currentSubtitle}
+            spokenProgress={spokenProgress}
             avatarSlot={avatarSlot}
             onLessonComplete={handleLessonComplete}
             onNextLesson={handleNextLesson}

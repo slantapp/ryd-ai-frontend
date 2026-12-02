@@ -1,0 +1,511 @@
+{
+  "slug": "maths-done-features-check",
+  "schema_version": 2,
+  "curriculum": {
+    "title": "Maths Done Features Check (Dec 2026)",
+    "category": "mathematics",
+    "language": "en",
+    "description": "Staff test course for features shipped in the synced-pictures / keyboard / diagram work. Each screen has a check code (S1, K1…). Write down any code that fails.",
+    "age": 6,
+    "class": "Primary 1",
+    "grade": 1,
+    "level": "Beginner",
+    "duration": "20",
+    "defaults": {
+      "avatar": {
+        "intro_template": "Test lesson: {{lesson_title}}.",
+        "continue_prompt": "Tap Continue.",
+        "correct_feedback": "Correct.",
+        "incorrect_feedback": "Not quite.",
+        "handoff_to_practice": "Your turn.",
+        "start_questions_prompt": "Click Start Questions.",
+        "lesson_complete_template": "Done: {{lesson_title}}."
+      },
+      "advance": {
+        "pause_min_seconds": 1
+      },
+      "question_retry": {
+        "max": 2,
+        "on_exhausted": "continue"
+      }
+    },
+    "modules": [
+      {
+        "id": "module_01",
+        "title": "Synced pictures and drawn kinds",
+        "unlock": null,
+        "lessons": [
+          {
+            "id": "module_01__lesson_01",
+            "title": "S: Pictures that move with her words",
+            "goal": "check avatar cues and count_along on diagrams.",
+            "estimated_minutes": 8,
+            "flow": [
+              {
+                "id": "hook",
+                "type": "speak",
+                "phase": "hook",
+                "avatar": {
+                  "text": "This is a staff check for maths pictures. Watch each picture move as I speak. Only note the codes that fail."
+                },
+                "advance": "auto"
+              },
+              {
+                "id": "s1",
+                "type": "display",
+                "phase": "teach",
+                "title": "S1: Count the apples",
+                "body": "**S1 — pass if:** apples start faded; on each number word one apple grows and keeps a badge; at the end all are full colour with a total **5**. Skip should jump to the final picture.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "count_row",
+                  "item": "🍎",
+                  "count": 5,
+                  "alt": "Five apples in a row"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Let's count the apples together. One, two, three, four, five. There are five apples.",
+                  "cues": [
+                    { "say": "One", "do": { "highlight": 1 } },
+                    { "say": "two", "do": { "highlight": 2 } },
+                    { "say": "three", "do": { "highlight": 3 } },
+                    { "say": "four", "do": { "highlight": 4 } },
+                    { "say": "five.", "do": { "highlight": 5 } },
+                    { "say": "There are five apples", "do": { "total": true } }
+                  ]
+                }
+              },
+              {
+                "id": "s2",
+                "type": "display",
+                "phase": "teach",
+                "title": "S2: Frog hops",
+                "body": "**S2 — pass if:** frog starts on **0** with no arcs; on each \"hop\" it moves and leaves an arc; on \"lands on three\" the 3 lights up.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "number_line",
+                  "min": 0,
+                  "max": 5,
+                  "step": 1,
+                  "frog": 0,
+                  "count_along": true,
+                  "alt": "Number line from 0 to 5"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Watch the frog. One hop, two hops, three hops. He lands on three."
+                }
+              },
+              {
+                "id": "s3",
+                "type": "display",
+                "phase": "teach",
+                "title": "S3: Table row highlight",
+                "body": "| Number | Meaning |\n|---|---|\n| 0 | none |\n| 1 | one |\n| 2 | two |\n| 3 | three |\n\n**S3 — pass if:** the matching table row lights up as she names each number.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Zero means none. Then one, two, three.",
+                  "cues": [
+                    { "say": "Zero means none", "do": { "table_row": 1 } },
+                    { "say": "one", "do": { "table_row": 2 } },
+                    { "say": "two", "do": { "table_row": 3 } },
+                    { "say": "three", "do": { "table_row": 4 } }
+                  ]
+                }
+              },
+              {
+                "id": "s4",
+                "type": "display",
+                "phase": "teach",
+                "title": "S4: Ten frame fills",
+                "body": "**S4 — pass if:** frame starts empty; counters fill one by one on one, two, three, four, five, six, seven.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "ten_frame",
+                  "frames": 1,
+                  "filled": 7,
+                  "count_along": true,
+                  "alt": "A ten frame filling to 7"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Fill the ten frame. One, two, three, four, five, six, seven. Seven counters."
+                }
+              },
+              {
+                "id": "s5",
+                "type": "display",
+                "phase": "teach",
+                "title": "S5: Clock to half past three",
+                "body": "**S5 — pass if:** clock draws (no yellow \"not drawn yet\"); after she speaks, it shows about **3:30**.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "clock",
+                  "hour": 3,
+                  "minute": 30,
+                  "show_numbers": true,
+                  "alt": "Clock at half past three"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "The clock shows half past three.",
+                  "cues": [
+                    { "say": "half past three", "do": { "set_time": "3:30" } }
+                  ]
+                }
+              },
+              {
+                "id": "s6",
+                "type": "display",
+                "phase": "teach",
+                "title": "S6: Balance and base ten",
+                "body": "**S6 — pass if:** a balance scale and base-ten blocks both draw (no yellow note).",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "balance",
+                  "left": "3",
+                  "right": "3",
+                  "tip": 0,
+                  "alt": "A level balance"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Both sides are equal, so the balance is level. Tap Continue, then check the next picture."
+                }
+              },
+              {
+                "id": "s7",
+                "type": "display",
+                "phase": "teach",
+                "title": "S7: Base-ten blocks",
+                "body": "**S7 — pass if:** you see **1** ten rod and **4** ones cubes.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "base_ten",
+                  "tens": 1,
+                  "ones": 4,
+                  "alt": "One ten and four ones"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Fourteen is one ten and four ones."
+                }
+              },
+              {
+                "id": "bridge_s",
+                "type": "bridge",
+                "phase": "reflect",
+                "next": "module_01__lesson_02",
+                "avatar": {
+                  "text": "Synced pictures lesson done. Next: keyboard and marking."
+                },
+                "advance": "manual"
+              }
+            ]
+          },
+          {
+            "id": "module_01__lesson_02",
+            "title": "K: Keyboard and answer marking",
+            "goal": "check maths buttons and typed-answer fixes.",
+            "estimated_minutes": 8,
+            "flow": [
+              {
+                "id": "k_hook",
+                "type": "speak",
+                "phase": "hook",
+                "avatar": {
+                  "text": "Now we check the maths buttons and how answers are marked."
+                },
+                "advance": "auto"
+              },
+              {
+                "id": "k1",
+                "type": "question",
+                "phase": "practice",
+                "advance": "on_answer",
+                "retry": {
+                  "max": 2,
+                  "hint": "Type x, then tap the x squared button.",
+                  "on_exhausted": "continue"
+                },
+                "avatar": {
+                  "on_ask": "Type x, then tap the x squared button, then Check.",
+                  "on_correct": "Correct. The button and typing both work.",
+                  "on_wrong": "Not quite. Try the x squared button."
+                },
+                "question": {
+                  "id": "k1_q",
+                  "type": "formula_test",
+                  "question": "K1. Type x, tap **x²**, Check. Pass if Correct. Also try typing x^2 on a retry: also Correct.",
+                  "keyboard": ["square", "power", "root", "pi"],
+                  "explanation": "x squared is x².",
+                  "testCriteria": {
+                    "expectedFormula": "x²",
+                    "accept": ["x^2", "x²"]
+                  }
+                }
+              },
+              {
+                "id": "k2",
+                "type": "question",
+                "phase": "practice",
+                "advance": "on_answer",
+                "retry": {
+                  "max": 2,
+                  "hint": "A bare 3 is enough for 3 cm.",
+                  "on_exhausted": "continue"
+                },
+                "avatar": {
+                  "on_ask": "How many centimetres? You may type just the number.",
+                  "on_correct": "Correct.",
+                  "on_wrong": "Not quite."
+                },
+                "question": {
+                  "id": "k2_q",
+                  "type": "formula_test",
+                  "question": "K2. The length is 3 cm. Type **3** only. Pass if Correct.",
+                  "explanation": "3 and 3 cm both count.",
+                  "testCriteria": {
+                    "expectedFormula": "3 cm"
+                  }
+                }
+              },
+              {
+                "id": "k3",
+                "type": "question",
+                "phase": "practice",
+                "advance": "on_answer",
+                "retry": {
+                  "max": 2,
+                  "hint": "Try typing 3 o'clock.",
+                  "on_exhausted": "continue"
+                },
+                "avatar": {
+                  "on_ask": "What time is it?",
+                  "on_correct": "Correct.",
+                  "on_wrong": "Not quite."
+                },
+                "question": {
+                  "id": "k3_q",
+                  "type": "formula_test",
+                  "question": "K3. The answer is 3:00. Type **3 o'clock**. Pass if Correct.",
+                  "explanation": "3 o'clock means 3:00.",
+                  "testCriteria": {
+                    "expectedFormula": "3:00",
+                    "accept": ["3:00", "3 o'clock", "3 oclock"]
+                  }
+                }
+              },
+              {
+                "id": "k4",
+                "type": "question",
+                "phase": "practice",
+                "advance": "on_answer",
+                "retry": {
+                  "max": 2,
+                  "hint": "Wrong once on purpose first, then get it right.",
+                  "on_exhausted": "continue"
+                },
+                "avatar": {
+                  "on_ask": "What is 2 plus 3?",
+                  "on_correct": "Correct.",
+                  "on_wrong": "Not quite. Try again."
+                },
+                "question": {
+                  "id": "k4_q",
+                  "type": "formula_test",
+                  "question": "K4. Answer is **5**. First type **4** and Check: pass if it says try again and does **not** show \"Right answer: 5\". Then type 5.",
+                  "explanation": "2 + 3 = 5.",
+                  "testCriteria": {
+                    "expectedFormula": "5"
+                  }
+                }
+              },
+              {
+                "id": "k5",
+                "type": "display",
+                "phase": "teach",
+                "title": "K5: Dollars in speech",
+                "body": "**K5 — pass if:** she says something like **one dollar … two dollars … seventy-five cents**, not \"one point five\".",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Prices: $1.50 and $2 and $0.75."
+                }
+              },
+              {
+                "id": "k6",
+                "type": "question",
+                "phase": "practice",
+                "advance": "on_answer",
+                "retry": {
+                  "max": 1,
+                  "hint": "Look at the board.",
+                  "on_exhausted": "continue"
+                },
+                "avatar": {
+                  "before_demo": "Look at the board.",
+                  "handoff": "Your turn.",
+                  "on_ask": "What is one thousand written without a comma?",
+                  "on_correct": "Correct.",
+                  "on_wrong": "Not quite."
+                },
+                "question": {
+                  "id": "k6_q",
+                  "type": "formula_test",
+                  "question": "K6. Pass if the board shows the whole line **1,000 = 1000** (not only 1,000). Then type **1000**.",
+                  "explanation": "1,000 equals 1000.",
+                  "formula_example": {
+                    "formula": "1,000 = 1000",
+                    "notation": "plain",
+                    "subject": "mathematics",
+                    "explanation": "A comma groups thousands. Without the comma it is still one thousand."
+                  },
+                  "testCriteria": {
+                    "expectedFormula": "1000"
+                  }
+                }
+              },
+              {
+                "id": "k7",
+                "type": "question",
+                "phase": "practice",
+                "advance": "on_answer",
+                "retry": {
+                  "max": 1,
+                  "hint": "Use the board.",
+                  "on_exhausted": "continue"
+                },
+                "avatar": {
+                  "before_demo": "Look at the fractions on the board.",
+                  "handoff": "Your turn.",
+                  "on_ask": "What is the sum?",
+                  "on_correct": "Correct.",
+                  "on_wrong": "Not quite."
+                },
+                "question": {
+                  "id": "k7_q",
+                  "type": "formula_test",
+                  "question": "K7. Pass if the board draws stacked fractions (not raw backslash-frac text). Answer **3/4**.",
+                  "explanation": "One half plus one quarter is three quarters.",
+                  "formula_example": {
+                    "formula": "\\frac{1}{2} + \\frac{1}{4} = \\frac{3}{4}",
+                    "notation": "latex",
+                    "subject": "mathematics",
+                    "explanation": "Add the fractions."
+                  },
+                  "testCriteria": {
+                    "expectedFormula": "3/4",
+                    "accept": ["0.75", "¾"]
+                  }
+                }
+              },
+              {
+                "id": "bridge_k",
+                "type": "bridge",
+                "phase": "reflect",
+                "next": "module_01__lesson_03",
+                "avatar": {
+                  "text": "Marking checks done. Last lesson: picture-only code."
+                },
+                "advance": "manual"
+              }
+            ]
+          },
+          {
+            "id": "module_01__lesson_03",
+            "title": "O: Picture-only code step",
+            "goal": "check maths-only output_only hides the editor.",
+            "estimated_minutes": 4,
+            "flow": [
+              {
+                "id": "o_hook",
+                "type": "speak",
+                "phase": "hook",
+                "avatar": {
+                  "text": "Last check. A picture-only code step should hide the editor in maths."
+                },
+                "advance": "auto"
+              },
+              {
+                "id": "o1",
+                "type": "code_demo",
+                "phase": "teach",
+                "advance": "manual",
+                "code_example": {
+                  "view": "output_only",
+                  "language": "python",
+                  "autoRun": true,
+                  "typingSpeed": 1,
+                  "description": "O1. Picture-only turtle number line.",
+                  "explanation": "O1 — pass if: within about a second you see the drawing, and you do **not** see the code editor, tabs, or a long typing demo.",
+                  "code": "import turtle\n\nt = turtle.Turtle()\nt.hideturtle()\nt.speed(0)\nt.penup()\nt.goto(-200, 0)\nt.pendown()\nt.forward(400)\nfor i in range(11):\n    x = -200 + i * 40\n    t.penup()\n    t.goto(x, -8)\n    t.pendown()\n    t.goto(x, 8)\n    t.penup()\n    t.goto(x, -32)\n    t.write(str(i), align=\"center\", font=(\"Arial\", 14, \"normal\"))\nt.goto(-80, 0)\nt.dot(16, \"green\")\nturtle.done()\n"
+                }
+              },
+              {
+                "id": "o2",
+                "type": "question",
+                "phase": "practice",
+                "advance": "on_answer",
+                "retry": {
+                  "max": 1,
+                  "hint": "Tap 3.",
+                  "on_exhausted": "continue"
+                },
+                "diagram": {
+                  "kind": "number_line",
+                  "min": 0,
+                  "max": 5,
+                  "frog": 0,
+                  "count_along": true,
+                  "alt": "Number line for counting"
+                },
+                "avatar": {
+                  "text": "Count with me. One, two, three.",
+                  "on_ask": "Where did we land? Tap the number line.",
+                  "on_correct": "Correct.",
+                  "on_wrong": "Not quite.",
+                  "cues": [
+                    { "say": "One", "do": { "hop_to": 1 } },
+                    { "say": "two", "do": { "hop_to": 2 } },
+                    { "say": "three", "do": { "hop_to": 3 } }
+                  ]
+                },
+                "question": {
+                  "id": "o2_q",
+                  "type": "number_line_place",
+                  "question": "O2. After counting, tap **3**. Pass if the frog hopped while she counted, then your tap is marked.",
+                  "min": 0,
+                  "max": 5,
+                  "step": 1,
+                  "answer": 3,
+                  "explanation": "One, two, three lands on 3."
+                }
+              },
+              {
+                "id": "bridge_end",
+                "type": "bridge",
+                "phase": "reflect",
+                "next": null,
+                "avatar": {
+                  "text": "End of the Done Features Check. Note any failing codes."
+                },
+                "advance": "manual"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

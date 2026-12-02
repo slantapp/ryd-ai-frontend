@@ -87,8 +87,8 @@ import {
 import {
   applyCueAction,
   buildCountAlongCues,
+  cueIndicesDueInSpoken,
   initialCueState,
-  segmentTextByCues,
   type MathAvatarCue,
   type MathDiagramCueState,
 } from "@/utils/mathCues";
@@ -153,6 +153,11 @@ interface LessonPlayerProps {
   /** Skip the current spoken line and run its follow-up. Does not jump beats by itself. */
   onSkip?: () => void;
   currentSubtitle?: string;
+  /**
+   * Raw spoken-so-far from the avatar subtitle stream (before show swaps).
+   * Maths diagram cues fire from this — same timing as `avatar.show`.
+   */
+  spokenProgress?: string;
   avatarSlot?: ReactNode;
   onLessonComplete: (lessonId: string) => void;
   onNextLesson: (preferredNextId?: string | null) => void;
@@ -211,6 +216,7 @@ export function LessonPlayer({
   onRewind,
   onSkip,
   currentSubtitle,
+  spokenProgress = "",
   avatarSlot,
   onLessonComplete,
   onNextLesson,
@@ -265,6 +271,10 @@ export function LessonPlayer({
   const [diagramCueState, setDiagramCueState] =
     useState<MathDiagramCueState | null>(null);
   const diagramCuesRef = useRef<MathAvatarCue[]>([]);
+  const diagramCueFiredRef = useRef<Set<number>>(new Set());
+  const diagramCueBaseRef = useRef<Record<string, unknown>>({});
+  /** Only match cues while the avatar cue-line is speaking (not title/body lead-ins). */
+  const diagramCuesListeningRef = useRef(false);
 
   // Safety net: the next try (and Continue after "View correct answer") normally unlock when the
   // tutor's last line ends. If that end never arrives (speech failed to start, was skipped, or
@@ -339,8 +349,66 @@ export function LessonPlayer({
     webExampleContextRef.current = null;
     setDiagramCueState(null);
     diagramCuesRef.current = [];
+    diagramCueFiredRef.current = new Set();
+    diagramCueBaseRef.current = {};
+    diagramCuesListeningRef.current = false;
     typed.reset();
   }, [typed]);
+
+  /** Arm maths picture cues for the current beat (before speaking). */
+  const armDiagramCues = useCallback(
+    (
+      cues: MathAvatarCue[],
+      diagram: Record<string, unknown> | null | undefined,
+    ) => {
+      diagramCuesRef.current = cues;
+      diagramCueFiredRef.current = new Set();
+      diagramCueBaseRef.current = diagram ?? {};
+      diagramCuesListeningRef.current = false;
+      if (cues.length > 0) {
+        setDiagramCueState(initialCueState(diagram ?? {}));
+      } else {
+        setDiagramCueState(null);
+      }
+    },
+    [],
+  );
+
+  const applyRemainingDiagramCues = useCallback(() => {
+    diagramCuesListeningRef.current = false;
+    const cues = diagramCuesRef.current;
+    if (!cues.length) return;
+    setDiagramCueState((prev) => {
+      let state = prev ?? initialCueState(diagramCueBaseRef.current);
+      for (let i = 0; i < cues.length; i++) {
+        if (diagramCueFiredRef.current.has(i)) continue;
+        diagramCueFiredRef.current.add(i);
+        state = applyCueAction(state, cues[i]!.do);
+      }
+      return state;
+    });
+  }, []);
+
+  // Same timing as subtitle `avatar.show`: fire diagram cues as spoken-so-far grows.
+  useEffect(() => {
+    if (!isMathsCourse || !diagramCuesListeningRef.current) return;
+    const cues = diagramCuesRef.current;
+    if (!cues.length || !spokenProgress.trim()) return;
+    const due = cueIndicesDueInSpoken(
+      spokenProgress,
+      cues,
+      diagramCueFiredRef.current,
+    );
+    if (!due.length) return;
+    setDiagramCueState((prev) => {
+      let state = prev ?? initialCueState(diagramCueBaseRef.current);
+      for (const i of due) {
+        diagramCueFiredRef.current.add(i);
+        state = applyCueAction(state, cues[i]!.do);
+      }
+      return state;
+    });
+  }, [spokenProgress, isMathsCourse]);
 
   const markBeatDone = useCallback((id: string) => {
     setCompletedBeatIds((prev) => {
@@ -607,13 +675,13 @@ export function LessonPlayer({
             ? withShow(stripMarkdownForSpeech(beat.body), show)
             : undefined;
 
-        // Maths synced pictures: segment speech by cues so the diagram moves
-        // with her words (coding courses never set cues / count_along).
+        // Maths synced pictures: arm cues, speak the full line once, and let
+        // the live subtitle stream (same as avatar.show) move the picture.
         const avatarText = beat.avatar?.text?.trim() ?? "";
         const countAlong =
           isMathsCourse &&
-          !!beat.diagram &&
-          (beat.diagram as { count_along?: boolean }).count_along === true;
+          (beat.diagram as { count_along?: boolean } | undefined)
+            ?.count_along === true;
         const authoredCues =
           isMathsCourse && Array.isArray(beat.avatar?.cues)
             ? beat.avatar!.cues!
@@ -624,70 +692,35 @@ export function LessonPlayer({
             : countAlong
               ? buildCountAlongCues(avatarText)
               : [];
-        diagramCuesRef.current = cues;
-        if (cues.length > 0 && beat.diagram) {
-          setDiagramCueState(initialCueState(beat.diagram));
-        } else {
-          setDiagramCueState(null);
-        }
+        armDiagramCues(
+          cues,
+          (beat.diagram as Record<string, unknown> | undefined) ?? null,
+        );
 
-        const finish = () => {
-          // Skip / end: apply every remaining cue so the picture ends complete.
-          if (cues.length > 0) {
-            setDiagramCueState((prev) => {
-              let state = prev ?? initialCueState(beat.diagram ?? {});
-              for (const cue of cues) {
-                state = applyCueAction(state, cue.do);
-              }
-              return state;
-            });
+        const avatarLine = withShow(beat.avatar?.text, show, gesture);
+        const speakCuedAvatar = (then: () => void) => {
+          if (!avatarLine) {
+            then();
+            return;
           }
-          finishAutoOrManual(beat);
+          diagramCuesListeningRef.current = cues.length > 0;
+          speakSequence([avatarLine], () => {
+            diagramCuesListeningRef.current = false;
+            applyRemainingDiagramCues();
+            then();
+          });
         };
 
-        if (cues.length > 0 && avatarText) {
-          const { pieces, cueIndexAfterPiece } = segmentTextByCues(
-            avatarText,
-            cues,
+        if (timing === "before_display") {
+          speakSequence([goalLine], () =>
+            speakCuedAvatar(() =>
+              speakSequence([titleLine, bodyLine], () => finishAutoOrManual(beat)),
+            ),
           );
-          const afterCuedSpeech =
-            timing === "before_display"
-              ? () => speakSequence([titleLine, bodyLine], finish)
-              : finish;
-          const runCuePieces = (index: number) => {
-            if (index >= pieces.length) {
-              afterCuedSpeech();
-              return;
-            }
-            // Fire the cue as this piece starts (when she reaches the `say` text).
-            const cueIdx = cueIndexAfterPiece[index];
-            if (cueIdx != null && cues[cueIdx]) {
-              setDiagramCueState((prev) =>
-                applyCueAction(
-                  prev ?? initialCueState(beat.diagram ?? {}),
-                  cues[cueIdx]!.do,
-                ),
-              );
-            }
-            speakThen(
-              prepareSpeechText(pieces[index], isMathsCourse),
-              () => runCuePieces(index + 1),
-              show,
-              index === 0 ? gesture : undefined,
-            );
-          };
-          const lead: SpeechPart[] =
-            timing === "before_display"
-              ? [goalLine]
-              : [goalLine, titleLine, bodyLine];
-          speakSequence(lead, () => runCuePieces(0));
         } else {
-          const avatarLine = withShow(beat.avatar?.text, show, gesture);
-          if (timing === "before_display") {
-            speakSequence([goalLine, avatarLine, titleLine, bodyLine], finish);
-          } else {
-            speakSequence([goalLine, titleLine, bodyLine, avatarLine], finish);
-          }
+          speakSequence([goalLine, titleLine, bodyLine], () =>
+            speakCuedAvatar(() => finishAutoOrManual(beat)),
+          );
         }
         break;
       }
@@ -1145,7 +1178,7 @@ export function LessonPlayer({
       // Fall through to shared practice ask (supports diagram cues).
     }
 
-    // Maths synced pictures on the question diagram (count along, then ask).
+    // Maths synced pictures: arm cues on the question diagram / count text.
     const qDiagram =
       (qBeat.diagram as { count_along?: boolean } | undefined) ??
       (q.diagram as { count_along?: boolean } | undefined);
@@ -1162,12 +1195,10 @@ export function LessonPlayer({
           ? buildCountAlongCues(cueSourceText)
           : [];
     const diagramForCues = qBeat.diagram ?? q.diagram;
-    diagramCuesRef.current = cues;
-    if (cues.length > 0 && diagramForCues) {
-      setDiagramCueState(initialCueState(diagramForCues));
-    } else {
-      setDiagramCueState(null);
-    }
+    armDiagramCues(
+      cues,
+      (diagramForCues as Record<string, unknown> | undefined) ?? null,
+    );
 
     const practicePrompt: SpeechPart | undefined =
       q.type === "number_line_place"
@@ -1180,55 +1211,26 @@ export function LessonPlayer({
 
     setDemoMode("practice");
 
-    if (cues.length > 0 && cueSourceText && diagramForCues) {
-      const { pieces, cueIndexAfterPiece } = segmentTextByCues(
-        cueSourceText,
-        cues,
-      );
-      const afterCues = () => {
-        // Skip / end: apply every remaining cue so the picture ends complete.
-        setDiagramCueState((prev) => {
-          let state = prev ?? initialCueState(diagramForCues);
-          for (const cue of cues) {
-            state = applyCueAction(state, cue.do);
-          }
-          return state;
-        });
-        // Cue body already spoken — ask the question next (avoid repeating cue text).
-        const askAfterCues =
-          avatar?.text?.trim() === cueSourceText
-            ? avatar?.on_ask
-            : avatar?.on_ask && avatar.on_ask !== cueSourceText
-              ? avatar.on_ask
-              : undefined;
-        speakSequence([
-          withShow(askAfterCues, show, gesture),
-          withShow(questionSpoken, show),
-          practicePrompt,
-        ]);
-      };
-      const runCuePieces = (index: number) => {
-        if (index >= pieces.length) {
-          afterCues();
-          return;
-        }
-        const cueIdx = cueIndexAfterPiece[index];
-        if (cueIdx != null && cues[cueIdx]) {
-          setDiagramCueState((prev) =>
-            applyCueAction(
-              prev ?? initialCueState(diagramForCues),
-              cues[cueIdx]!.do,
+    // Speak count/cue text first (subtitle stream moves the picture), then ask.
+    if (cues.length > 0 && avatar?.text?.trim()) {
+      speakSequence([goalLine], () => {
+        diagramCuesListeningRef.current = true;
+        speakSequence([withShow(avatar.text, show, gesture)], () => {
+          diagramCuesListeningRef.current = false;
+          applyRemainingDiagramCues();
+          speakSequence([
+            withShow(
+              avatar.on_ask && avatar.on_ask !== avatar.text
+                ? avatar.on_ask
+                : undefined,
+              show,
+              gesture,
             ),
-          );
-        }
-        speakThen(
-          prepareSpeechText(pieces[index], isMathsCourse),
-          () => runCuePieces(index + 1),
-          show,
-          index === 0 ? gesture : undefined,
-        );
-      };
-      speakSequence([goalLine], () => runCuePieces(0));
+            withShow(questionSpoken, show),
+            practicePrompt,
+          ]);
+        });
+      });
       return;
     }
 
@@ -2497,7 +2499,16 @@ export function LessonPlayer({
             <SpeakBeatView beat={beat as SpeakBeat} />
           )}
           {beat?.type === "display" && (
-            <DisplayBeatView beat={beat as DisplayBeat} />
+            <DisplayBeatView
+              beat={beat as DisplayBeat}
+              cueState={diagramCueState}
+              cueDriven={
+                isMathsCourse &&
+                (!!beat.avatar?.cues?.length ||
+                  !!(beat.diagram as { count_along?: boolean } | undefined)
+                    ?.count_along)
+              }
+            />
           )}
           {beat?.type === "media" && (
             <MediaBeatView beat={beat as MediaBeat} />

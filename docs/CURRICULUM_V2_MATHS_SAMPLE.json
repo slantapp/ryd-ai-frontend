@@ -1,0 +1,284 @@
+{
+  "slug": "flow-curriculum-v2-maths-synced-pictures",
+  "schema_version": 2,
+  "curriculum": {
+    "title": "Maths synced pictures (sample)",
+    "category": "mathematics",
+    "language": "en",
+    "description": "Authoring sample for avatar.cues, count_along, and Phase A diagram kinds that move with speech.",
+    "age": 6,
+    "class": "Primary 1",
+    "grade": 1,
+    "level": "Beginner",
+    "duration": "10",
+    "defaults": {
+      "avatar": {
+        "intro_template": "Let's begin: {{lesson_title}}.",
+        "continue_prompt": "Tap Continue when you are ready.",
+        "correct_feedback": "Correct!",
+        "incorrect_feedback": "Not quite — try again.",
+        "lesson_complete_template": "Well done — {{lesson_title}} is finished."
+      },
+      "advance": {
+        "pause_min_seconds": 1
+      },
+      "question_retry": {
+        "max": 2,
+        "on_exhausted": "continue"
+      }
+    },
+    "modules": [
+      {
+        "id": "module_01",
+        "title": "Synced pictures",
+        "unlock": null,
+        "lessons": [
+          {
+            "id": "module_01__lesson_01",
+            "title": "Pictures that move with her words",
+            "goal": "Show count_row, number_line, table rows, ten_frame, and clock cues.",
+            "estimated_minutes": 8,
+            "flow": [
+              {
+                "id": "hook",
+                "type": "speak",
+                "phase": "hook",
+                "avatar": {
+                  "text": "Watch each picture change as I speak."
+                },
+                "advance": "auto"
+              },
+              {
+                "id": "count_apples",
+                "type": "display",
+                "phase": "teach",
+                "title": "Count the apples",
+                "body": "Each number word highlights the next apple. At the end, a total appears.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "count_row",
+                  "item": "🍎",
+                  "count": 5,
+                  "alt": "Five apples in a row"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Let's count the apples together. One, two, three, four, five. There are five apples.",
+                  "cues": [
+                    { "say": "One", "do": { "highlight": 1 } },
+                    { "say": "two", "do": { "highlight": 2 } },
+                    { "say": "three", "do": { "highlight": 3 } },
+                    { "say": "four", "do": { "highlight": 4 } },
+                    { "say": "five.", "do": { "highlight": 5 } },
+                    { "say": "There are five apples", "do": { "total": true } }
+                  ]
+                }
+              },
+              {
+                "id": "frog_hops",
+                "type": "display",
+                "phase": "teach",
+                "title": "Frog hops",
+                "body": "The frog starts on 0. `count_along` builds hop cues from the number words.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "number_line",
+                  "min": 0,
+                  "max": 5,
+                  "step": 1,
+                  "frog": 0,
+                  "count_along": true,
+                  "alt": "Number line from 0 to 5"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Watch the frog. One hop, two hops, three hops. He lands on three."
+                }
+              },
+              {
+                "id": "table_rows",
+                "type": "display",
+                "phase": "teach",
+                "title": "Table rows light up",
+                "body": "| Number | Meaning |\n|---|---|\n| 0 | none |\n| 1 | one |\n| 2 | two |\n| 3 | three |\n",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Zero means none. Then one, two, three.",
+                  "cues": [
+                    { "say": "Zero means none", "do": { "table_row": 1 } },
+                    { "say": "one", "do": { "table_row": 2 } },
+                    { "say": "two", "do": { "table_row": 3 } },
+                    { "say": "three", "do": { "table_row": 4 } }
+                  ]
+                }
+              },
+              {
+                "id": "ten_frame",
+                "type": "display",
+                "phase": "teach",
+                "title": "Ten frame fills",
+                "body": "Counters fill one by one with `count_along`.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "ten_frame",
+                  "frames": 1,
+                  "filled": 7,
+                  "count_along": true,
+                  "alt": "A ten frame filling to 7"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Fill the ten frame. One, two, three, four, five, six, seven. Seven counters."
+                }
+              },
+              {
+                "id": "clock",
+                "type": "display",
+                "phase": "teach",
+                "title": "Clock to half past three",
+                "body": "The minute hand moves to 3:30 and the passed time is shaded.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "clock",
+                  "hour": 3,
+                  "minute": 30,
+                  "show_numbers": true,
+                  "alt": "Clock at half past three"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "The clock shows half past three.",
+                  "cues": [
+                    { "say": "half past three", "do": { "set_time": "3:30" } }
+                  ]
+                }
+              },
+              {
+                "id": "balance",
+                "type": "display",
+                "phase": "teach",
+                "title": "Balance scale",
+                "body": "Built-in `balance` and `base_ten` kinds draw without a yellow note.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "balance",
+                  "left": "3",
+                  "right": "3",
+                  "tip": 0,
+                  "alt": "A level balance"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Both sides are equal, so the balance is level."
+                }
+              },
+              {
+                "id": "base_ten",
+                "type": "display",
+                "phase": "teach",
+                "title": "Base-ten blocks",
+                "body": "One ten rod and four ones.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "base_ten",
+                  "tens": 1,
+                  "ones": 4,
+                  "alt": "One ten and four ones"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Fourteen is one ten and four ones."
+                }
+              },
+              {
+                "id": "keyboard_check",
+                "type": "question",
+                "phase": "practice",
+                "advance": "on_answer",
+                "retry": {
+                  "max": 2,
+                  "hint": "Type x, then tap the x squared button.",
+                  "on_exhausted": "continue"
+                },
+                "avatar": {
+                  "on_ask": "Type x, then tap the x squared button, then Check.",
+                  "on_correct": "Correct. The button and typing both work.",
+                  "on_wrong": "Not quite. Try the x squared button."
+                },
+                "question": {
+                  "id": "q_square",
+                  "type": "formula_test",
+                  "question": "Type x, tap **x²**, then Check. Typing x^2 also counts as Correct.",
+                  "keyboard": ["square", "power", "root", "pi"],
+                  "explanation": "x squared is x².",
+                  "testCriteria": {
+                    "expectedFormula": "x²",
+                    "accept": ["x^2", "x²"]
+                  }
+                }
+              },
+              {
+                "id": "count_then_ask",
+                "type": "question",
+                "phase": "practice",
+                "advance": "on_answer",
+                "retry": {
+                  "max": 1,
+                  "hint": "Tap 3.",
+                  "on_exhausted": "continue"
+                },
+                "diagram": {
+                  "kind": "number_line",
+                  "min": 0,
+                  "max": 5,
+                  "frog": 0,
+                  "count_along": true,
+                  "alt": "Number line for counting"
+                },
+                "avatar": {
+                  "text": "Count with me. One, two, three.",
+                  "on_ask": "Where did we land? Tap the number line.",
+                  "on_correct": "Correct.",
+                  "on_wrong": "Not quite.",
+                  "cues": [
+                    { "say": "One", "do": { "hop_to": 1 } },
+                    { "say": "two", "do": { "hop_to": 2 } },
+                    { "say": "three", "do": { "hop_to": 3 } }
+                  ]
+                },
+                "question": {
+                  "id": "q_land",
+                  "type": "number_line_place",
+                  "question": "After counting, tap **3**.",
+                  "min": 0,
+                  "max": 5,
+                  "step": 1,
+                  "answer": 3,
+                  "explanation": "One, two, three lands on 3."
+                }
+              },
+              {
+                "id": "bridge_end",
+                "type": "bridge",
+                "phase": "reflect",
+                "next": null,
+                "avatar": {
+                  "text": "That is the maths synced-pictures sample."
+                },
+                "advance": "manual"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

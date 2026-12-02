@@ -78,6 +78,7 @@ export function CurriculumV2Preview({
     togglePause,
     skipSpeaking,
     currentSubtitle,
+    spokenProgress,
     isInstructorWaiting,
     showMobileAudioUnlock,
     unlockMobileAudio,
@@ -373,6 +374,7 @@ export function CurriculumV2Preview({
               onTogglePause={togglePause}
               onSkip={skipSpeaking}
               currentSubtitle={currentSubtitle}
+              spokenProgress={spokenProgress}
               avatarSlot={renderAvatar("h-full w-full", false)}
               onLessonComplete={handleLessonComplete}
               onNextLesson={handleNextLesson}

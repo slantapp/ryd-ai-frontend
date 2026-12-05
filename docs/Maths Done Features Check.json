@@ -5,12 +5,12 @@
     "title": "Maths Done Features Check (Dec 2026)",
     "category": "mathematics",
     "language": "en",
-    "description": "Staff test course for features shipped in the synced-pictures / keyboard / diagram work. Each screen has a check code (S1, K1…). Write down any code that fails.",
+    "description": "Staff demo/test course for everything shipped from MATHS_DEVELOPER_NOTES (synced pictures, File 3 kinds, keyboard/marking, option diagrams, picture-only turtle). Each screen has a check code (S1, A1, N1, K1, P1, O1…). Note any code that fails.",
     "age": 6,
     "class": "Primary 1",
     "grade": 1,
     "level": "Beginner",
-    "duration": "20",
+    "duration": "45",
     "defaults": {
       "avatar": {
         "intro_template": "Test lesson: {{lesson_title}}.",
@@ -32,14 +32,14 @@
     "modules": [
       {
         "id": "module_01",
-        "title": "Synced pictures and drawn kinds",
+        "title": "Done features check",
         "unlock": null,
         "lessons": [
           {
             "id": "module_01__lesson_01",
             "title": "S: Pictures that move with her words",
-            "goal": "check avatar cues and count_along on diagrams.",
-            "estimated_minutes": 8,
+            "goal": "Part 1 core: count_along, frog hops, table rows, ten frame, clock sweep, balance, base ten.",
+            "estimated_minutes": 10,
             "flow": [
               {
                 "id": "hook",
@@ -55,7 +55,7 @@
                 "type": "display",
                 "phase": "teach",
                 "title": "S1: Count the apples",
-                "body": "**S1 — pass if:** apples start faded; on each number word one apple grows and keeps a badge; at the end all are full colour with a total **5**. Skip should jump to the final picture.",
+                "body": "**S1 — pass if:** apples start faded; on each number word one apple grows and keeps a badge; at the end all are full colour with a total **5**. Optional: Pause after \"two\", then Play — she should say \"three\" in full and car/apple 3 lights with her (not early).",
                 "speak_body": false,
                 "advance": "manual",
                 "diagram": {
@@ -82,7 +82,7 @@
                 "type": "display",
                 "phase": "teach",
                 "title": "S2: Frog hops",
-                "body": "**S2 — pass if:** frog starts on **0** with no arcs; on each \"hop\" it moves and leaves an arc; on \"lands on three\" the 3 lights up.",
+                "body": "**S2 — pass if:** frog starts on **0** with no arcs; on each hop it bounces (not a teleport) and leaves an arc; on \"lands on three\" the 3 lights up.",
                 "speak_body": false,
                 "advance": "manual",
                 "diagram": {
@@ -104,7 +104,7 @@
                 "type": "display",
                 "phase": "teach",
                 "title": "S3: Table row highlight",
-                "body": "| Number | Meaning |\n|---|---|\n| 0 | none |\n| 1 | one |\n| 2 | two |\n| 3 | three |\n\n**S3 — pass if:** the matching table row lights up as she names each number.",
+                "body": "| Number | Meaning |\n|---|---|\n| 0 | none |\n| 1 | one |\n| 2 | two |\n| 3 | three |\n\n**S3 — pass if:** the matching table row lights up as she names each number (no sideways scroll / width jump).",
                 "speak_body": false,
                 "advance": "manual",
                 "avatar": {
@@ -123,7 +123,7 @@
                 "type": "display",
                 "phase": "teach",
                 "title": "S4: Ten frame fills",
-                "body": "**S4 — pass if:** frame starts empty; counters fill one by one on one, two, three, four, five, six, seven.",
+                "body": "**S4 — pass if:** frame starts empty; counters fill one by one on one…seven. The word \"ten\" in other sentences must not fill all ten (this script says \"frame\", not \"ten frame\", on purpose).",
                 "speak_body": false,
                 "advance": "manual",
                 "diagram": {
@@ -135,7 +135,7 @@
                 },
                 "avatar": {
                   "timing": "with_display",
-                  "text": "Fill the ten frame. One, two, three, four, five, six, seven. Seven counters."
+                  "text": "Fill the frame. One, two, three, four, five, six, seven. Seven counters."
                 }
               },
               {
@@ -143,7 +143,7 @@
                 "type": "display",
                 "phase": "teach",
                 "title": "S5: Clock to half past three",
-                "body": "**S5 — pass if:** clock starts near **3:00**, then hands sweep to about **3:30** when she says it.",
+                "body": "**S5 — pass if:** clock starts at **3:00**, then hands **sweep** to **3:30** (not a jump from 12:00).",
                 "speak_body": false,
                 "advance": "manual",
                 "diagram": {
@@ -165,20 +165,19 @@
                 "id": "s6",
                 "type": "display",
                 "phase": "teach",
-                "title": "S6: Balance and base ten",
-                "body": "**S6 — pass if:** a balance scale and base-ten blocks both draw (no yellow note).",
+                "title": "S6: Level balance",
+                "body": "**S6 — pass if:** you see a real balance (triangle stand, hanging pans), level when both sides are 3. No yellow \"not drawn yet\".",
                 "speak_body": false,
                 "advance": "manual",
                 "diagram": {
                   "kind": "balance",
                   "left": "3",
                   "right": "3",
-                  "tip": 0,
                   "alt": "A level balance"
                 },
                 "avatar": {
                   "timing": "with_display",
-                  "text": "Both sides are equal, so the balance is level. Tap Continue, then check the next picture."
+                  "text": "Both sides are equal, so the balance is level."
                 }
               },
               {
@@ -186,7 +185,7 @@
                 "type": "display",
                 "phase": "teach",
                 "title": "S7: Base-ten blocks",
-                "body": "**S7 — pass if:** you see **1** ten rod and **4** ones cubes.",
+                "body": "**S7 — pass if:** you see **1** ten rod drawn as **ten joined cubes**, plus **4** ones cubes.",
                 "speak_body": false,
                 "advance": "manual",
                 "diagram": {
@@ -206,7 +205,7 @@
                 "phase": "reflect",
                 "next": "module_01__lesson_02",
                 "avatar": {
-                  "text": "Synced pictures lesson done. Next: keyboard and marking."
+                  "text": "Core synced pictures done. Next: more actions."
                 },
                 "advance": "manual"
               }
@@ -214,9 +213,472 @@
           },
           {
             "id": "module_01__lesson_02",
-            "title": "K: Keyboard and answer marking",
-            "goal": "check maths buttons and typed-answer fixes.",
+            "title": "A: More picture actions",
+            "goal": "take_away, join, match, tipping balance, group, skip hops.",
             "estimated_minutes": 8,
+            "flow": [
+              {
+                "id": "a_hook",
+                "type": "speak",
+                "phase": "hook",
+                "avatar": {
+                  "text": "Now we check take away, join, match, tipping, grouping, and skip counting."
+                },
+                "advance": "auto"
+              },
+              {
+                "id": "a1",
+                "type": "display",
+                "phase": "teach",
+                "title": "A1: Take away",
+                "body": "**A1 — pass if:** five ducks; on \"take away two\" the last two drop/fade and leave dashed gaps; then she counts the three that remain.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "count_row",
+                  "item": "🦆",
+                  "count": 5,
+                  "alt": "Five ducks; two taken away"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "There are five ducks. Take away two. One, two, three left.",
+                  "cues": [
+                    { "say": "five ducks", "do": { "highlight": 5 } },
+                    { "say": "Take away two", "do": { "take_away": 2 } },
+                    { "say": "One", "do": { "highlight": 1 } },
+                    { "say": "two", "do": { "highlight": 2 } },
+                    { "say": "three left", "do": { "highlight": 3, "label": "3 left" } }
+                  ]
+                }
+              },
+              {
+                "id": "a2",
+                "type": "display",
+                "phase": "teach",
+                "title": "A2: Two groups join",
+                "body": "**A2 — pass if:** two groups of apples start apart; on \"join\" they become one row; then on one…six each apple pops with a number badge (same counting animation as S1), and a total shows.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "count_row",
+                  "item": "🍎",
+                  "groups": 2,
+                  "per_group": 3,
+                  "count": 6,
+                  "alt": "Two groups of three apples"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Two groups of three. Now join them. One, two, three, four, five, six.",
+                  "cues": [
+                    { "say": "Now join them", "do": { "join": true } },
+                    { "say": "One", "do": { "highlight": 1 } },
+                    { "say": "two", "do": { "highlight": 2 } },
+                    { "say": "three", "do": { "highlight": 3 } },
+                    { "say": "four", "do": { "highlight": 4 } },
+                    { "say": "five", "do": { "highlight": 5 } },
+                    { "say": "six", "do": { "highlight": 6, "total": true } }
+                  ]
+                }
+              },
+              {
+                "id": "a3",
+                "type": "display",
+                "phase": "teach",
+                "title": "A3: Match two rows",
+                "body": "**A3 — pass if:** two rows of stars; on \"match\" pairing lines appear so you can compare.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "count_row",
+                  "item": "⭐",
+                  "rows": 2,
+                  "cols": 4,
+                  "count": 8,
+                  "alt": "Two rows of four stars"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Look at the two rows. Now match them up.",
+                  "cues": [
+                    { "say": "match them up", "do": { "match": true } }
+                  ]
+                }
+              },
+              {
+                "id": "a4",
+                "type": "display",
+                "phase": "teach",
+                "title": "A4: Balance tips",
+                "body": "**A4 — pass if:** pans tip right when right is heavier, tip left when left is heavier, then level when equal. Beam moves smoothly.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "balance",
+                  "left": "2",
+                  "right": "2",
+                  "alt": "Balance that tips with the numbers"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Two and two, level. Now five on the right. Now five on the left. Back to three and three, level.",
+                  "cues": [
+                    { "say": "Two and two, level", "do": { "left": 2, "right": 2 } },
+                    { "say": "five on the right", "do": { "left": 2, "right": 5 } },
+                    { "say": "five on the left", "do": { "left": 5, "right": 2 } },
+                    { "say": "three and three, level", "do": { "left": 3, "right": 3 } }
+                  ]
+                }
+              },
+              {
+                "id": "a5",
+                "type": "display",
+                "phase": "teach",
+                "title": "A5: Ten ones group into a rod",
+                "body": "**A5 — pass if:** start with 0 tens and 10 ones; on \"group\" you get 1 ten rod and 0 loose ones.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "base_ten",
+                  "tens": 0,
+                  "ones": 10,
+                  "alt": "Ten ones that group into a rod"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Ten loose ones. Now group them into a ten.",
+                  "cues": [
+                    { "say": "Ten loose ones", "do": { "tens": 0, "ones": 10 } },
+                    { "say": "group them into a ten", "do": { "group": true, "label": "1 ten" } }
+                  ]
+                }
+              },
+              {
+                "id": "a6",
+                "type": "display",
+                "phase": "teach",
+                "title": "A6: Skip hops by 2",
+                "body": "**A6 — pass if:** frog starts on 0; on \"hop by two to four\" it makes a bigger hop (by 2) to 4, not four tiny hops.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "number_line",
+                  "min": 0,
+                  "max": 10,
+                  "step": 1,
+                  "frog": 0,
+                  "alt": "Number line for skip counting by 2"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Skip count. Hop by two to four. Then hop by two to six.",
+                  "cues": [
+                    { "say": "Hop by two to four", "do": { "hop_to": 4, "by": 2 } },
+                    { "say": "hop by two to six", "do": { "hop_to": 6, "by": 2 } }
+                  ]
+                }
+              },
+              {
+                "id": "bridge_a",
+                "type": "bridge",
+                "phase": "reflect",
+                "next": "module_01__lesson_03",
+                "avatar": {
+                  "text": "Actions done. Next: the ten new picture kinds."
+                },
+                "advance": "manual"
+              }
+            ]
+          },
+          {
+            "id": "module_01__lesson_03",
+            "title": "N: File 3 new picture kinds",
+            "goal": "All ten Grade 1 kinds that used to say not drawn yet.",
+            "estimated_minutes": 10,
+            "flow": [
+              {
+                "id": "n_hook",
+                "type": "speak",
+                "phase": "hook",
+                "avatar": {
+                  "text": "These ten kinds must draw. None should show a yellow not drawn yet note."
+                },
+                "advance": "auto"
+              },
+              {
+                "id": "n1",
+                "type": "display",
+                "phase": "teach",
+                "title": "N1: Hundred chart",
+                "body": "**N1 — pass if:** a 1–100 chart draws; on ten, twenty, thirty those cells light and **stay** lit.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "hundred_chart",
+                  "max": 100,
+                  "alt": "Hundred chart"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Skip count on the chart. Ten, twenty, thirty.",
+                  "cues": [
+                    { "say": "Ten", "do": { "highlight": 10 } },
+                    { "say": "twenty", "do": { "highlight": 20 } },
+                    { "say": "thirty", "do": { "highlight": 30 } }
+                  ]
+                }
+              },
+              {
+                "id": "n2",
+                "type": "display",
+                "phase": "teach",
+                "title": "N2: Pattern",
+                "body": "**N2 — pass if:** pattern items appear; on \"core\" a box appears around the repeating part.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "pattern",
+                  "items": ["red", "blue", "blue", "red", "blue", "blue", "red"],
+                  "show": 3,
+                  "core_len": 3,
+                  "alt": "A repeating colour pattern"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Watch the pattern grow. Red, blue, blue. Now show more. Now box the core.",
+                  "cues": [
+                    { "say": "Red, blue, blue", "do": { "show": 3 } },
+                    { "say": "show more", "do": { "show": 6 } },
+                    { "say": "box the core", "do": { "core": true } }
+                  ]
+                }
+              },
+              {
+                "id": "n3",
+                "type": "display",
+                "phase": "teach",
+                "title": "N3: Coins",
+                "body": "**N3 — pass if:** coins draw in a tray (no yellow note). On \"add three\" three coins show.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "coins",
+                  "items": ["quarter", "dime", "nickel", "penny"],
+                  "alt": "Coins in a tray"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Coins go in the tray. Add three coins.",
+                  "cues": [
+                    { "say": "Add three coins", "do": { "add": 3, "total": true } }
+                  ]
+                }
+              },
+              {
+                "id": "n4",
+                "type": "display",
+                "phase": "teach",
+                "title": "N4: Grid robot",
+                "body": "**N4 — pass if:** a grid draws with a robot that steps along the path.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "grid",
+                  "rows": 3,
+                  "cols": 4,
+                  "path": [
+                    [0, 0],
+                    [0, 1],
+                    [0, 2],
+                    [1, 2],
+                    [2, 2]
+                  ],
+                  "robot": "🤖",
+                  "alt": "Robot on a grid"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "The robot steps. One, two, three, four, five.",
+                  "cues": [
+                    { "say": "One", "do": { "step": 1 } },
+                    { "say": "two", "do": { "step": 2 } },
+                    { "say": "three", "do": { "step": 3 } },
+                    { "say": "four", "do": { "step": 4 } },
+                    { "say": "five", "do": { "step": 5 } }
+                  ]
+                }
+              },
+              {
+                "id": "n5",
+                "type": "display",
+                "phase": "teach",
+                "title": "N5: Fair share",
+                "body": "**N5 — pass if:** plates draw; apples are dealt round-robin as she counts.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "share",
+                  "plates": 3,
+                  "items": 6,
+                  "item": "🍎",
+                  "dealt": 0,
+                  "alt": "Six apples shared on three plates"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Share fairly. Deal one, two, three, four, five, six.",
+                  "cues": [
+                    { "say": "one", "do": { "deal": 1 } },
+                    { "say": "two", "do": { "deal": 2 } },
+                    { "say": "three", "do": { "deal": 3 } },
+                    { "say": "four", "do": { "deal": 4 } },
+                    { "say": "five", "do": { "deal": 5 } },
+                    { "say": "six", "do": { "deal": 6 } }
+                  ]
+                }
+              },
+              {
+                "id": "n6",
+                "type": "display",
+                "phase": "teach",
+                "title": "N6: Fraction model",
+                "body": "**N6 — pass if:** a circle splits into fourths and one part shades. No yellow note.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "fraction_model",
+                  "shape": "circle",
+                  "parts": 4,
+                  "shaded": 0,
+                  "alt": "Circle cut into fourths"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Cut the circle into four equal parts. Shade one part. That is one fourth.",
+                  "cues": [
+                    { "say": "four equal parts", "do": { "split": 4 } },
+                    { "say": "Shade one part", "do": { "shade": 1, "label": "1/4" } }
+                  ]
+                }
+              },
+              {
+                "id": "n7",
+                "type": "display",
+                "phase": "teach",
+                "title": "N7: Shapes",
+                "body": "**N7 — pass if:** a triangle draws; sides can highlight; fold shows a dashed symmetry line.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "shapes",
+                  "sides": 3,
+                  "alt": "A triangle with a fold line"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "A triangle has three sides. Side one. Side two. Side three. Now fold on the line of symmetry.",
+                  "cues": [
+                    { "say": "Side one", "do": { "highlight": 1 } },
+                    { "say": "Side two", "do": { "highlight": 2 } },
+                    { "say": "Side three", "do": { "highlight": 3 } },
+                    { "say": "fold on the line of symmetry", "do": { "fold": true } }
+                  ]
+                }
+              },
+              {
+                "id": "n8",
+                "type": "display",
+                "phase": "teach",
+                "title": "N8: Measure",
+                "body": "**N8 — pass if:** units appear along the object as she counts; total shows at the end.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "measure",
+                  "units": 5,
+                  "object": "✏️",
+                  "unit": "▭",
+                  "alt": "Measuring a pencil with unit blocks"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Lay the units. One, two, three, four, five. The pencil is five units long.",
+                  "cues": [
+                    { "say": "One", "do": { "add": 1 } },
+                    { "say": "two", "do": { "add": 1 } },
+                    { "say": "three", "do": { "add": 1 } },
+                    { "say": "four", "do": { "add": 1 } },
+                    { "say": "five", "do": { "add": 1, "total": true } }
+                  ]
+                }
+              },
+              {
+                "id": "n9",
+                "type": "display",
+                "phase": "teach",
+                "title": "N9: Tally marks",
+                "body": "**N9 — pass if:** tally marks draw one by one; the fifth crosses the four.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "tally",
+                  "count": 0,
+                  "alt": "Tally marks"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Make tallies. One, two, three, four, five, six, seven.",
+                  "cues": [
+                    { "say": "One", "do": { "tally": 1 } },
+                    { "say": "two", "do": { "tally": 2 } },
+                    { "say": "three", "do": { "tally": 3 } },
+                    { "say": "four", "do": { "tally": 4 } },
+                    { "say": "five", "do": { "tally": 5 } },
+                    { "say": "six", "do": { "tally": 6 } },
+                    { "say": "seven", "do": { "tally": 7 } }
+                  ]
+                }
+              },
+              {
+                "id": "n10",
+                "type": "display",
+                "phase": "teach",
+                "title": "N10: Picture graph",
+                "body": "**N10 — pass if:** a pictograph draws with icons in rows (no yellow note).",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "picture_graph",
+                  "rows": [
+                    { "label": "Cats", "count": 3, "icon": "🐱" },
+                    { "label": "Dogs", "count": 2, "icon": "🐶" },
+                    { "label": "Birds", "count": 4, "icon": "🐦" }
+                  ],
+                  "alt": "Pets pictograph"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Here is our picture graph of pets. Cats, dogs, and birds."
+                }
+              },
+              {
+                "id": "bridge_n",
+                "type": "bridge",
+                "phase": "reflect",
+                "next": "module_01__lesson_04",
+                "avatar": {
+                  "text": "New kinds done. Next: keyboard and marking."
+                },
+                "advance": "manual"
+              }
+            ]
+          },
+          {
+            "id": "module_01__lesson_04",
+            "title": "K: Keyboard and answer marking",
+            "goal": "Part 2 buttons + Part 4 F1–F5.",
+            "estimated_minutes": 10,
             "flow": [
               {
                 "id": "k_hook",
@@ -414,28 +876,80 @@
                 "id": "bridge_k",
                 "type": "bridge",
                 "phase": "reflect",
-                "next": "module_01__lesson_03",
+                "next": "module_01__lesson_05",
                 "avatar": {
-                  "text": "Marking checks done. Last lesson: picture-only code."
+                  "text": "Marking checks done. Last lesson: option pictures and picture-only code."
                 },
                 "advance": "manual"
               }
             ]
           },
           {
-            "id": "module_01__lesson_03",
-            "title": "O: Picture-only code step",
-            "goal": "check maths-only output_only hides the editor.",
-            "estimated_minutes": 4,
+            "id": "module_01__lesson_05",
+            "title": "P + O: Option pictures and picture-only code",
+            "goal": "Part 5 option diagrams + Part 6 output_only + question cues.",
+            "estimated_minutes": 6,
             "flow": [
               {
-                "id": "o_hook",
+                "id": "p_hook",
                 "type": "speak",
                 "phase": "hook",
                 "avatar": {
-                  "text": "Last check. A picture-only code step should hide the editor in maths."
+                  "text": "Last checks. Pictures on answer choices, then a picture-only code step."
                 },
                 "advance": "auto"
+              },
+              {
+                "id": "p1",
+                "type": "question",
+                "phase": "practice",
+                "advance": "on_answer",
+                "retry": {
+                  "max": 1,
+                  "hint": "Look for half past three — the minute hand on the 6.",
+                  "on_exhausted": "continue"
+                },
+                "avatar": {
+                  "on_ask": "Which clock shows half past three?",
+                  "on_correct": "Yes — that clock shows half past three.",
+                  "on_wrong": "Not that one. Look at the minute hand."
+                },
+                "question": {
+                  "id": "p1_q",
+                  "type": "multiple_choice",
+                  "question": "P1. Which clock shows half past three? Pass if each choice shows its own clock picture.",
+                  "options": [
+                    {
+                      "text": "Clock A — 3:00",
+                      "diagram": {
+                        "kind": "clock",
+                        "hour": 3,
+                        "minute": 0,
+                        "alt": "3:00"
+                      }
+                    },
+                    {
+                      "text": "Clock B — half past three",
+                      "diagram": {
+                        "kind": "clock",
+                        "hour": 3,
+                        "minute": 30,
+                        "alt": "3:30"
+                      }
+                    },
+                    {
+                      "text": "Clock C — 4:00",
+                      "diagram": {
+                        "kind": "clock",
+                        "hour": 4,
+                        "minute": 0,
+                        "alt": "4:00"
+                      }
+                    }
+                  ],
+                  "answer": "Clock B — half past three",
+                  "explanation": "Half past three is 3:30."
+                }
               },
               {
                 "id": "o1",
@@ -448,7 +962,7 @@
                   "autoRun": true,
                   "typingSpeed": 1,
                   "description": "O1. Picture-only turtle number line.",
-                  "explanation": "O1 — pass if: within about a second you see the drawing, and you do **not** see the code editor, tabs, or a long typing demo.",
+                  "explanation": "O1 — pass if: within about a second you see the drawing, and you do **not** see the code editor, tabs, or a long typing demo. (Maths courses only.)",
                   "code": "import turtle\n\nt = turtle.Turtle()\nt.hideturtle()\nt.speed(0)\nt.penup()\nt.goto(-200, 0)\nt.pendown()\nt.forward(400)\nfor i in range(11):\n    x = -200 + i * 40\n    t.penup()\n    t.goto(x, -8)\n    t.pendown()\n    t.goto(x, 8)\n    t.penup()\n    t.goto(x, -32)\n    t.write(str(i), align=\"center\", font=(\"Arial\", 14, \"normal\"))\nt.goto(-80, 0)\nt.dot(16, \"green\")\nturtle.done()\n"
                 }
               },
@@ -498,7 +1012,7 @@
                 "phase": "reflect",
                 "next": null,
                 "avatar": {
-                  "text": "End of the Done Features Check. Note any failing codes."
+                  "text": "End of the Done Features Check. Note any failing codes: S, A, N, K, P, or O."
                 },
                 "advance": "manual"
               }

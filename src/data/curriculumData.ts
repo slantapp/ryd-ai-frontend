@@ -84,7 +84,17 @@ export interface Question {
     | "formula_test"
     | "number_line_place";
   question: string;
-  options?: string[];
+  /**
+   * Multiple-choice choices. Strings, or `{ text, diagram? }` so each option
+   * can show its own picture (Part 5 — "Which clock shows half past 3?").
+   */
+  options?: Array<
+    | string
+    | {
+        text: string;
+        diagram?: import("@/utils/mathDiagram").MathDiagram;
+      }
+  >;
   answer?: string | boolean | number;
   explanation?: string;
   code_example?: CodeExample;

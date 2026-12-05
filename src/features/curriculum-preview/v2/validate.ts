@@ -6,6 +6,8 @@ import {
   lintCurriculumCodeTests,
   partitionCodeContractIssues,
 } from "@/utils/curriculumCodeContract";
+import { validateCuesInSpokenOrder } from "@/utils/mathCues";
+import { resolveCountRowCount } from "@/utils/mathDiagram";
 
 const BEAT_TYPES = new Set([
   "speak",
@@ -206,8 +208,10 @@ function validateDiagram(
     return;
   }
   if (d.kind === "count_row") {
-    if (typeof d.count !== "number") {
-      errors.push(`${label}: count_row diagram requires numeric count`);
+    if (resolveCountRowCount(d) == null) {
+      errors.push(
+        `${label}: count_row diagram requires numeric count (or groups×per_group / rows×cols)`,
+      );
     }
     if (d.count_along !== undefined && typeof d.count_along !== "boolean") {
       errors.push(`${label}: diagram.count_along must be a boolean`);
@@ -308,6 +312,26 @@ function validateQuestion(
       errors.push(`${label}: number_line_place requires a numeric answer`);
     }
   }
+  if (qType === "multiple_choice") {
+    if (!Array.isArray(q.options) || q.options.length < 2) {
+      errors.push(`${label}: multiple_choice requires an options array`);
+    } else {
+      q.options.forEach((opt, i) => {
+        if (typeof opt === "string") return;
+        if (!opt || typeof opt !== "object" || Array.isArray(opt)) {
+          errors.push(`${label}: options[${i}] must be a string or { text, diagram? }`);
+          return;
+        }
+        const o = opt as Record<string, unknown>;
+        if (typeof o.text !== "string" || !o.text.trim()) {
+          errors.push(`${label}: options[${i}].text is required`);
+        }
+        if (o.diagram !== undefined) {
+          validateDiagram(o.diagram, `${label}: options[${i}].diagram`, errors);
+        }
+      });
+    }
+  }
 }
 
 const AVATAR_SAY_FIELDS = [
@@ -362,7 +386,7 @@ export function validateAvatarShow(
   });
 }
 
-/** Maths-only diagram cues: each `say` must appear in avatar spoken text. */
+/** Maths-only diagram cues: each `say` must appear in avatar spoken text in order (T11). */
 export function validateAvatarCues(
   avatar: Record<string, unknown> | undefined,
   label: string,
@@ -380,8 +404,9 @@ export function validateAvatarCues(
     ...extraSpoken,
   ]
     .filter((v): v is string => typeof v === "string")
-    .join("\n")
-    .toLowerCase();
+    .join("\n");
+
+  const cues: Array<{ say: string; do: Record<string, unknown> }> = [];
 
   avatar.cues.forEach((item, i) => {
     const entry = `${label}: avatar.cues[${i}]`;
@@ -396,14 +421,25 @@ export function validateAvatarCues(
     if (!row.do || typeof row.do !== "object" || Array.isArray(row.do)) {
       errors.push(`${entry}: missing 'do' object`);
     }
-    if (typeof row.say === "string" && row.say.trim() && spokenBlob) {
-      if (!spokenBlob.includes(row.say.trim().toLowerCase())) {
-        errors.push(
-          `${entry}: 'say' must appear exactly in avatar.text (or on_ask / on_correct / on_wrong / before_demo / handoff)`,
-        );
-      }
+    if (
+      typeof row.say === "string" &&
+      row.say.trim() &&
+      row.do &&
+      typeof row.do === "object" &&
+      !Array.isArray(row.do)
+    ) {
+      cues.push({
+        say: row.say,
+        do: row.do as Record<string, unknown>,
+      });
     }
   });
+
+  if (cues.length > 0 && spokenBlob.trim()) {
+    for (const msg of validateCuesInSpokenOrder(spokenBlob, cues)) {
+      errors.push(`${label}: ${msg}`);
+    }
+  }
 }
 
 /**

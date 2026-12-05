@@ -1,12 +1,20 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import {
   diagramAlt,
   diagramToDataUrl,
   isMathDiagram,
   type MathDiagram as MathDiagramData,
+  type MathDiagramBalance,
+  type MathDiagramClock,
+  type MathDiagramCountRow,
+  type MathDiagramNumberLine,
 } from "@/utils/mathDiagram";
 import type { MathDiagramCueState } from "@/utils/mathCues";
+import { BalanceLive } from "./BalanceLive";
+import { ClockLive } from "./ClockLive";
+import { CountRowLive } from "./CountRowLive";
+import { NumberLineLive } from "./NumberLineLive";
 
 interface MathDiagramProps {
   diagram: MathDiagramData | unknown;
@@ -17,6 +25,15 @@ interface MathDiagramProps {
   cueDriven?: boolean;
 }
 
+const TIP_MS = 400;
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
 /** Renders a maths curriculum `diagram` as a safe <img> data-URL. */
 export default function MathDiagram({
   diagram,
@@ -25,6 +42,41 @@ export default function MathDiagram({
   cueDriven = false,
 }: MathDiagramProps) {
   const valid = isMathDiagram(diagram);
+  const reduced = prefersReducedMotion();
+
+  // Balance tip ease; clock / frog / count_row use live SVG components.
+  const [displayTip, setDisplayTip] = useState<-1 | 0 | 1 | null>(null);
+  const tipAnimRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!valid || !isMathDiagram(diagram)) return;
+    if (diagram.kind === "balance") {
+      setDisplayTip(
+        (cueState?.tip ??
+          (diagram.tip === -1 || diagram.tip === 0 || diagram.tip === 1
+            ? diagram.tip
+            : 0)) as -1 | 0 | 1,
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [valid, diagram]);
+
+  useEffect(() => {
+    if (!valid || !isMathDiagram(diagram) || diagram.kind !== "balance") return;
+    const target = (cueState?.tip ?? 0) as -1 | 0 | 1;
+    if (tipAnimRef.current) {
+      clearTimeout(tipAnimRef.current);
+      tipAnimRef.current = null;
+    }
+    if (reduced || !cueDriven) {
+      setDisplayTip(target);
+      return;
+    }
+    tipAnimRef.current = setTimeout(() => setDisplayTip(target), TIP_MS / 4);
+    return () => {
+      if (tipAnimRef.current) clearTimeout(tipAnimRef.current);
+    };
+  }, [cueState?.tip, cueDriven, diagram, reduced, valid]);
 
   const src = useMemo(() => {
     if (!valid || !isMathDiagram(diagram)) return null;
@@ -32,6 +84,11 @@ export default function MathDiagram({
     if (!cueDriven && !cueState) {
       return diagramToDataUrl(diagram);
     }
+
+    const tip =
+      diagram.kind === "balance"
+        ? (displayTip ?? cueState?.tip ?? null)
+        : (cueState?.tip ?? null);
 
     if (diagram.kind === "number_line") {
       return diagramToDataUrl(diagram, {
@@ -46,18 +103,21 @@ export default function MathDiagram({
     }
     if (diagram.kind === "clock") {
       return diagramToDataUrl(diagram, {
-        time: cueState?.time ?? "12:00",
+        time:
+          cueState?.time ??
+          `${Number(diagram.hour) || 0}:${String(Number(diagram.minute) || 0).padStart(2, "0")}`,
       });
     }
     if (diagram.kind === "count_row") {
       return diagramToDataUrl(diagram, {
         highlight: cueState?.highlight ?? null,
         total: cueState?.total ?? false,
+        takeAway: cueState?.takeAway ?? null,
       });
     }
     if (diagram.kind === "balance") {
       return diagramToDataUrl(diagram, {
-        tip: cueState?.tip ?? null,
+        tip,
         left: cueState?.left ?? null,
         right: cueState?.right ?? null,
       });
@@ -73,18 +133,111 @@ export default function MathDiagram({
       fill: cueState?.fill ?? null,
       highlight: cueState?.highlight ?? null,
       total: cueState?.total ?? false,
+      takeAway: cueState?.takeAway ?? null,
       time: cueState?.time ?? null,
       hopTo: cueState?.hopTo ?? null,
       cueDriven,
-      tip: cueState?.tip ?? null,
+      tip,
       left: cueState?.left ?? null,
       right: cueState?.right ?? null,
       tens: cueState?.tens ?? null,
       ones: cueState?.ones ?? null,
+      litCells: cueState?.litCells ?? null,
+      show: cueState?.show ?? null,
+      core: cueState?.core ?? null,
+      deal: cueState?.deal ?? null,
+      split: cueState?.split ?? null,
+      shade: cueState?.shade ?? null,
+      step: cueState?.step ?? null,
+      tally: cueState?.tally ?? null,
+      grow: cueState?.grow ?? null,
+      fold: cueState?.fold ?? null,
+      joined: cueState?.joined ?? null,
+      matched: cueState?.matched ?? null,
     });
-  }, [diagram, cueState, cueDriven, valid]);
+  }, [diagram, cueState, cueDriven, valid, displayTip]);
 
   if (!valid || !isMathDiagram(diagram)) return null;
+
+  const caption = (
+    <>
+      {diagram.alt ? (
+        <figcaption className="mt-1 text-center text-[0.7rem] leading-snug text-gray-500 sm:text-xs">
+          {diagram.alt}
+        </figcaption>
+      ) : null}
+      {cueState?.label ? (
+        <p
+          className={cn(
+            "mt-1 text-center text-sm font-semibold text-gray-800",
+            !reduced && "animate-fade-in",
+          )}
+        >
+          {cueState.label}
+        </p>
+      ) : null}
+    </>
+  );
+
+  if (diagram.kind === "number_line" && (cueDriven || cueState)) {
+    return (
+      <figure className={cn("min-w-0", className)}>
+        <div className="relative overflow-visible rounded-lg border border-primary/10 bg-white">
+          <NumberLineLive
+            diagram={diagram as MathDiagramNumberLine}
+            cueState={cueState}
+            reducedMotion={reduced}
+          />
+        </div>
+        {caption}
+      </figure>
+    );
+  }
+
+  if (diagram.kind === "clock" && (cueDriven || cueState)) {
+    return (
+      <figure className={cn("min-w-0", className)}>
+        <div className="relative overflow-visible rounded-lg border border-primary/10 bg-white">
+          <ClockLive
+            diagram={diagram as MathDiagramClock}
+            cueState={cueState}
+            reducedMotion={reduced}
+          />
+        </div>
+        {caption}
+      </figure>
+    );
+  }
+
+  if (diagram.kind === "count_row" && (cueDriven || cueState)) {
+    return (
+      <figure className={cn("min-w-0", className)}>
+        <div className="relative overflow-visible rounded-lg border border-primary/10 bg-white">
+          <CountRowLive
+            diagram={diagram as MathDiagramCountRow}
+            cueState={cueState}
+            reducedMotion={reduced}
+          />
+        </div>
+        {caption}
+      </figure>
+    );
+  }
+
+  if (diagram.kind === "balance" && (cueDriven || cueState)) {
+    return (
+      <figure className={cn("min-w-0", className)}>
+        <div className="relative overflow-visible rounded-lg border border-primary/10 bg-white">
+          <BalanceLive
+            diagram={diagram as MathDiagramBalance}
+            cueState={cueState}
+            reducedMotion={reduced}
+          />
+        </div>
+        {caption}
+      </figure>
+    );
+  }
 
   if (!src) {
     return (
@@ -95,23 +248,20 @@ export default function MathDiagram({
     );
   }
 
-  // Check for reduced motion preference
-  const prefersReducedMotion =
-    typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
-  // Animate the wrapper instead of swapping the img key - smoother transitions
   const isAnimating = cueDriven && cueState != null;
-  const hasHighlight = cueState?.highlight != null || cueState?.hopTo != null || cueState?.fill != null;
+  const hasHighlight =
+    cueState?.highlight != null ||
+    cueState?.hopTo != null ||
+    cueState?.fill != null;
 
   return (
     <figure className={cn("min-w-0", className)}>
       <div
         className={cn(
           "relative overflow-hidden rounded-lg border border-primary/10 bg-white",
-          !prefersReducedMotion && "transition-transform duration-300 ease-out",
-          isAnimating && hasHighlight && !prefersReducedMotion
-            ? "scale-[1.01] shadow-md shadow-primary/10"
+          !reduced && "transition-transform duration-300 ease-out",
+          isAnimating && hasHighlight && !reduced
+            ? "shadow-md shadow-primary/10"
             : "",
         )}
       >
@@ -119,33 +269,13 @@ export default function MathDiagram({
           src={src}
           alt={diagramAlt(diagram)}
           className={cn(
-            "mx-auto max-h-72 w-full max-w-full object-contain",
-            !prefersReducedMotion && "transition-opacity duration-200 ease-out",
+            "mx-auto w-full max-w-full object-contain",
+            "max-h-[min(50vh,18rem)] sm:max-h-[min(50vh,20rem)]",
+            !reduced && "transition-opacity duration-200 ease-out",
           )}
         />
-        {/* Subtle pulse overlay on state change for visual feedback */}
-        {isAnimating && hasHighlight && !prefersReducedMotion && (
-          <div
-            key={`pulse-${cueState?.highlight ?? cueState?.hopTo ?? cueState?.fill}`}
-            className="pointer-events-none absolute inset-0 animate-pulse-once rounded-lg bg-primary/5"
-          />
-        )}
       </div>
-      {diagram.alt ? (
-        <figcaption className="mt-1.5 text-center text-xs text-gray-500">
-          {diagram.alt}
-        </figcaption>
-      ) : null}
-      {cueState?.label ? (
-        <p
-          className={cn(
-            "mt-1.5 text-center text-sm font-semibold text-gray-800",
-            !prefersReducedMotion && "animate-fade-in",
-          )}
-        >
-          {cueState.label}
-        </p>
-      ) : null}
+      {caption}
     </figure>
   );
 }

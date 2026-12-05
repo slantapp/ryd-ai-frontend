@@ -26,6 +26,10 @@ import MathAnswerWorkspace from "@/components/courses/math/MathAnswerWorkspace";
 import { RichBody } from "@/features/curriculum-preview/v2/components/RichBody";
 import { compareFormulaAnswer } from "@/utils/formulaAnswer";
 import { toSpeech } from "@/utils/mathSpeech";
+import {
+  ANSWER_ATTEMPT_LIMIT,
+  wrongAttemptOutcome,
+} from "@/utils/storedAnswer";
 
 type LessonPhase = "intro" | "teaching" | "questions" | "complete";
 
@@ -54,6 +58,7 @@ export function MathCurriculumPreview({
   );
   const [studentAnswer, setStudentAnswer] = useState("");
   const [isAnswerSubmitted, setIsAnswerSubmitted] = useState(false);
+  const [wrongAttempts, setWrongAttempts] = useState(0);
   const [lastAnswerCorrect, setLastAnswerCorrect] = useState<boolean | null>(
     null,
   );
@@ -398,7 +403,7 @@ export function MathCurriculumPreview({
   }, [currentLesson, currentQuestionIndex, selectedAnswer, speak]);
 
   const handleSubmitFormula = useCallback(() => {
-    if (!currentLesson) return;
+    if (!currentLesson || isAnswerSubmitted) return;
     const question = currentLesson.questions[currentQuestionIndex];
     if (question.type !== "formula_test") return;
 
@@ -407,6 +412,23 @@ export function MathCurriculumPreview({
     const isCorrect = expected
       ? compareFormulaAnswer(studentAnswer, expected, accept)
       : false;
+
+    if (!isCorrect) {
+      const attempt = wrongAttemptOutcome(wrongAttempts, ANSWER_ATTEMPT_LIMIT);
+      setWrongAttempts(attempt.next);
+      if (!attempt.exhausted) {
+        // F2: keep tries open; do not reveal the right answer yet.
+        setIsAnswerSubmitted(true);
+        setLastAnswerCorrect(false);
+        speak(attempt.hint);
+        window.setTimeout(() => {
+          setIsAnswerSubmitted(false);
+          setLastAnswerCorrect(null);
+        }, 1200);
+        return;
+      }
+    }
+
     setIsAnswerSubmitted(true);
     setLastAnswerCorrect(isCorrect);
 
@@ -414,11 +436,19 @@ export function MathCurriculumPreview({
       ? `Correct! Well done. ${question.explanation || ""}`
       : `Not quite. The expected answer is ${expected}. ${question.explanation || ""}`;
     speak(feedbackText);
-  }, [currentLesson, currentQuestionIndex, speak, studentAnswer]);
+  }, [
+    currentLesson,
+    currentQuestionIndex,
+    isAnswerSubmitted,
+    speak,
+    studentAnswer,
+    wrongAttempts,
+  ]);
 
   const handleNextQuestion = useCallback(() => {
     if (!currentLesson) return;
     const nextIndex = currentQuestionIndex + 1;
+    setWrongAttempts(0);
     if (nextIndex < currentLesson.questions.length) {
       setCurrentQuestionIndex(nextIndex);
       beginQuestion(currentLesson.questions[nextIndex]);
@@ -736,6 +766,16 @@ export function MathCurriculumPreview({
                           expectedAnswer={
                             currentQuestion.testCriteria?.expectedFormula
                           }
+                          showExpected={
+                            // F2: never reveal the right answer while retries remain.
+                            isAnswerSubmitted &&
+                            (lastAnswerCorrect === true ||
+                              wrongAttempts >= ANSWER_ATTEMPT_LIMIT)
+                          }
+                          triesLeft={Math.max(
+                            0,
+                            ANSWER_ATTEMPT_LIMIT - wrongAttempts,
+                          )}
                           keyboard={
                             currentQuestion.keyboard as
                               | import("@/components/courses/math/MathAnswerKeyboard").MathKeyboardKey[]

@@ -143,19 +143,19 @@
                 "type": "display",
                 "phase": "teach",
                 "title": "S5: Clock to half past three",
-                "body": "**S5 — pass if:** clock draws (no yellow \"not drawn yet\"); after she speaks, it shows about **3:30**.",
+                "body": "**S5 — pass if:** clock starts near **3:00**, then hands sweep to about **3:30** when she says it.",
                 "speak_body": false,
                 "advance": "manual",
                 "diagram": {
                   "kind": "clock",
                   "hour": 3,
-                  "minute": 30,
+                  "minute": 0,
                   "show_numbers": true,
-                  "alt": "Clock at half past three"
+                  "alt": "Clock moving from 3:00 to half past three"
                 },
                 "avatar": {
                   "timing": "with_display",
-                  "text": "The clock shows half past three.",
+                  "text": "Watch the hands move to half past three.",
                   "cues": [
                     { "say": "half past three", "do": { "set_time": "3:30" } }
                   ]

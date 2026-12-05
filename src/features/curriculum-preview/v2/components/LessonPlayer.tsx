@@ -89,6 +89,7 @@ import {
   buildCountAlongCues,
   cueIndicesDueInSpoken,
   initialCueState,
+  planCuedSpeech,
   type MathAvatarCue,
   type MathDiagramCueState,
 } from "@/utils/mathCues";
@@ -236,7 +237,11 @@ export function LessonPlayer({
   const isLgUp = useMediaQueryMinLg();
   const showInstructorWait = isInstructorWaiting ?? isAvatarLoading;
   const isMathsCourse = isMathematicsPreview(curriculum);
-  const isInstructorActive = isSpeaking && !isPaused;
+  // Keep the lesson board mounted across the short gap between avatar lines
+  // and the "click continue" prompt — otherwise maths clocks/frogs remount and
+  // replay their cue animation.
+  const isInstructorActive =
+    (isSpeaking && !isPaused) || !!showInstructorWait;
   const defaults = useMemo(() => resolveAvatarDefaults(curriculum), [curriculum]);
   const [beatIndex, setBeatIndex] = useState(() =>
     Math.max(0, Math.min(initialBeatIndex, Math.max(0, lesson.flow.length - 1))),
@@ -275,6 +280,15 @@ export function LessonPlayer({
   const diagramCueBaseRef = useRef<Record<string, unknown>>({});
   /** Only match cues while the avatar cue-line is speaking (not title/body lead-ins). */
   const diagramCuesListeningRef = useRef(false);
+  /** Mid-utterance cue timers (counting phrases spoken as one TTS call). */
+  const diagramCueTimersRef = useRef<number[]>([]);
+
+  const clearDiagramCueTimers = useCallback(() => {
+    for (const id of diagramCueTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    diagramCueTimersRef.current = [];
+  }, []);
 
   // Safety net: the next try (and Continue after "View correct answer") normally unlock when the
   // tutor's last line ends. If that end never arrives (speech failed to start, was skipped, or
@@ -352,8 +366,9 @@ export function LessonPlayer({
     diagramCueFiredRef.current = new Set();
     diagramCueBaseRef.current = {};
     diagramCuesListeningRef.current = false;
+    clearDiagramCueTimers();
     typed.reset();
-  }, [typed]);
+  }, [clearDiagramCueTimers, typed]);
 
   /** Arm maths picture cues for the current beat (before speaking). */
   const armDiagramCues = useCallback(
@@ -361,25 +376,36 @@ export function LessonPlayer({
       cues: MathAvatarCue[],
       diagram: Record<string, unknown> | null | undefined,
     ) => {
+      clearDiagramCueTimers();
       diagramCuesRef.current = cues;
       diagramCueFiredRef.current = new Set();
       diagramCueBaseRef.current = diagram ?? {};
       diagramCuesListeningRef.current = false;
       if (cues.length > 0) {
-        setDiagramCueState(initialCueState(diagram ?? {}));
+        setDiagramCueState(initialCueState(diagram ?? {}, cues));
       } else {
         setDiagramCueState(null);
       }
     },
-    [],
+    [clearDiagramCueTimers],
   );
 
   const applyRemainingDiagramCues = useCallback(() => {
+    clearDiagramCueTimers();
     diagramCuesListeningRef.current = false;
     const cues = diagramCuesRef.current;
     if (!cues.length) return;
+    let hasUnfired = false;
+    for (let i = 0; i < cues.length; i++) {
+      if (!diagramCueFiredRef.current.has(i)) {
+        hasUnfired = true;
+        break;
+      }
+    }
+    // Avoid a no-op setState that can remount live diagrams / re-trigger sweeps.
+    if (!hasUnfired) return;
     setDiagramCueState((prev) => {
-      let state = prev ?? initialCueState(diagramCueBaseRef.current);
+      let state = prev ?? initialCueState(diagramCueBaseRef.current, cues);
       for (let i = 0; i < cues.length; i++) {
         if (diagramCueFiredRef.current.has(i)) continue;
         diagramCueFiredRef.current.add(i);
@@ -387,11 +413,24 @@ export function LessonPlayer({
       }
       return state;
     });
+  }, [clearDiagramCueTimers]);
+
+  const fireDiagramCue = useCallback((cueIndex: number) => {
+    const cues = diagramCuesRef.current;
+    if (!cues[cueIndex] || diagramCueFiredRef.current.has(cueIndex)) return;
+    diagramCueFiredRef.current.add(cueIndex);
+    setDiagramCueState((prev) =>
+      applyCueAction(
+        prev ?? initialCueState(diagramCueBaseRef.current),
+        cues[cueIndex]!.do,
+      ),
+    );
   }, []);
 
-  // Same timing as subtitle `avatar.show`: fire diagram cues as spoken-so-far grows.
+  // Fallback: when not using piece-start mode, fire cues as spoken-so-far grows.
+  // T5: while paused, freeze picture cues so they don't race ahead of voice.
   useEffect(() => {
-    if (!isMathsCourse || !diagramCuesListeningRef.current) return;
+    if (!isMathsCourse || !diagramCuesListeningRef.current || isPaused) return;
     const cues = diagramCuesRef.current;
     if (!cues.length || !spokenProgress.trim()) return;
     const due = cueIndicesDueInSpoken(
@@ -400,15 +439,8 @@ export function LessonPlayer({
       diagramCueFiredRef.current,
     );
     if (!due.length) return;
-    setDiagramCueState((prev) => {
-      let state = prev ?? initialCueState(diagramCueBaseRef.current);
-      for (const i of due) {
-        diagramCueFiredRef.current.add(i);
-        state = applyCueAction(state, cues[i]!.do);
-      }
-      return state;
-    });
-  }, [spokenProgress, isMathsCourse]);
+    for (const i of due) fireDiagramCue(i);
+  }, [spokenProgress, isMathsCourse, fireDiagramCue, isPaused]);
 
   const markBeatDone = useCallback((id: string) => {
     setCompletedBeatIds((prev) => {
@@ -537,6 +569,60 @@ export function LessonPlayer({
       run(0);
     },
     [isMathsCourse, speakThen],
+  );
+
+  /**
+   * Speak avatar text smoothly (counting words stay one phrase).
+   * Picture cues follow the avatar's spoken-progress stream so highlights
+   * land with the word she is saying.
+   */
+  const speakAvatarWithCues = useCallback(
+    (
+      rawText: string | undefined | null,
+      cues: MathAvatarCue[],
+      show: AvatarShowReplacement[] | undefined,
+      gesture: AvatarGesture | null | undefined,
+      then: () => void,
+    ) => {
+      const text = rawText?.trim() ?? "";
+      if (!text) {
+        then();
+        return;
+      }
+      if (!cues.length) {
+        speakSequence([withShow(text, show, gesture)], then);
+        return;
+      }
+
+      const plan = planCuedSpeech(text, cues);
+      clearDiagramCueTimers();
+      // Drive highlights from live spoken progress (same clock as her voice stream).
+      diagramCuesListeningRef.current = true;
+
+      const run = (index: number) => {
+        if (index >= plan.length) {
+          diagramCuesListeningRef.current = false;
+          applyRemainingDiagramCues();
+          then();
+          return;
+        }
+        const utterance = plan[index]!;
+        const prepared = prepareSpeechText(utterance.text, isMathsCourse);
+        if (index === 0) {
+          speakThen(prepared, () => run(index + 1), show, gesture);
+        } else {
+          speakThen(prepared, () => run(index + 1));
+        }
+      };
+      run(0);
+    },
+    [
+      applyRemainingDiagramCues,
+      clearDiagramCueTimers,
+      isMathsCourse,
+      speakSequence,
+      speakThen,
+    ],
   );
 
   const enableManualContinue = useCallback(() => {
@@ -697,18 +783,14 @@ export function LessonPlayer({
           (beat.diagram as Record<string, unknown> | undefined) ?? null,
         );
 
-        const avatarLine = withShow(beat.avatar?.text, show, gesture);
         const speakCuedAvatar = (then: () => void) => {
-          if (!avatarLine) {
-            then();
-            return;
-          }
-          diagramCuesListeningRef.current = cues.length > 0;
-          speakSequence([avatarLine], () => {
-            diagramCuesListeningRef.current = false;
-            applyRemainingDiagramCues();
-            then();
-          });
+          speakAvatarWithCues(
+            beat.avatar?.text,
+            cues,
+            show,
+            gesture,
+            then,
+          );
         };
 
         if (timing === "before_display") {
@@ -1211,13 +1293,10 @@ export function LessonPlayer({
 
     setDemoMode("practice");
 
-    // Speak count/cue text first (subtitle stream moves the picture), then ask.
+    // Speak count/cue text first (cue pieces move the picture), then ask.
     if (cues.length > 0 && avatar?.text?.trim()) {
       speakSequence([goalLine], () => {
-        diagramCuesListeningRef.current = true;
-        speakSequence([withShow(avatar.text, show, gesture)], () => {
-          diagramCuesListeningRef.current = false;
-          applyRemainingDiagramCues();
+        speakAvatarWithCues(avatar.text, cues, show, gesture, () => {
           speakSequence([
             withShow(
               avatar.on_ask && avatar.on_ask !== avatar.text
@@ -2347,6 +2426,7 @@ export function LessonPlayer({
                         !!(beat.diagram as { count_along?: boolean } | undefined)
                           ?.count_along)
                     }
+                    compactBody={isMathsCourse}
                   />
                 )}
                 {beat?.type === "media" && (
@@ -2508,6 +2588,7 @@ export function LessonPlayer({
                   !!(beat.diagram as { count_along?: boolean } | undefined)
                     ?.count_along)
               }
+              compactBody={isMathsCourse}
             />
           )}
           {beat?.type === "media" && (
@@ -2827,9 +2908,12 @@ export function LessonPlayer({
               beat?.type !== "recap"
             ) {
               return (
-                <div className="flex min-h-0 flex-col gap-4">
-                  <div className="min-h-0 flex-1 overflow-y-auto">{beatBoard}</div>
-                  <div className="max-h-[35vh] shrink-0 overflow-y-auto">
+                <div className="flex min-h-0 flex-col gap-2 sm:gap-3">
+                  {/* T3: picture area capped; prefer fitting without scroll. */}
+                  <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+                    {beatBoard}
+                  </div>
+                  <div className="max-h-[28vh] shrink-0 overflow-y-auto sm:max-h-[32vh]">
                     {speechStrip}
                   </div>
                 </div>

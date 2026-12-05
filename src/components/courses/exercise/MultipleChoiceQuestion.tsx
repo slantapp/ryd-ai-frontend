@@ -1,7 +1,13 @@
 import type { Question } from "../../../data/curriculumData";
 import { CheckCircle2, XCircle } from "lucide-react";
 import MathText from "@/components/courses/math/MathText";
+import MathDiagram from "@/components/courses/math/MathDiagram";
 import { cn } from "@/lib/utils";
+import {
+  mcOptionDiagram,
+  mcOptionText,
+  normalizeMcOptions,
+} from "@/utils/mcOptions";
 
 interface MultipleChoiceQuestionProps {
   question: Question;
@@ -23,6 +29,7 @@ export default function MultipleChoiceQuestion({
     return null;
   }
 
+  const options = normalizeMcOptions(question.options);
   const correctAnswer =
     typeof question.answer === "string" ? question.answer : undefined;
 
@@ -32,10 +39,12 @@ export default function MultipleChoiceQuestion({
       role="radiogroup"
       aria-label="Answer choices"
     >
-      {question.options.map((option: string, index: number) => {
-        const isSelected = selectedAnswer === option;
+      {options.map((option, index) => {
+        const text = mcOptionText(option);
+        const diagram = mcOptionDiagram(option);
+        const isSelected = selectedAnswer === text;
         const showCorrect =
-          isSubmitted && correctAnswer !== undefined && option === correctAnswer;
+          isSubmitted && correctAnswer !== undefined && text === correctAnswer;
         const showIncorrect = isSubmitted && isSelected && !showCorrect;
 
         return (
@@ -44,7 +53,7 @@ export default function MultipleChoiceQuestion({
             type="button"
             role="radio"
             aria-checked={isSelected}
-            onClick={() => onSelect(option)}
+            onClick={() => onSelect(text)}
             disabled={disabled}
             className={cn(
               "group relative w-full min-w-0 rounded-xl border-2 p-3 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:p-4",
@@ -66,20 +75,34 @@ export default function MultipleChoiceQuestion({
             )}
           >
             <div className="flex items-start justify-between gap-2 sm:items-center sm:gap-3">
-              <span
-                className={cn(
-                  "min-w-0 flex-1 text-sm font-medium leading-snug wrap-break-word sm:text-base",
-                  showCorrect
-                    ? "text-green-900"
-                    : showIncorrect
-                      ? "text-red-900"
-                      : isSelected
-                        ? "text-white"
-                        : "text-gray-800",
-                )}
-              >
-                <MathText>{option}</MathText>
-              </span>
+              <div className="min-w-0 flex-1 space-y-2">
+                {diagram ? (
+                  <div
+                    className={cn(
+                      "overflow-hidden rounded-lg border bg-white p-1",
+                      isSelected && !showCorrect && !showIncorrect
+                        ? "border-white/40"
+                        : "border-slate-200",
+                    )}
+                  >
+                    <MathDiagram diagram={diagram} className="pointer-events-none" />
+                  </div>
+                ) : null}
+                <span
+                  className={cn(
+                    "block text-sm font-medium leading-snug wrap-break-word sm:text-base",
+                    showCorrect
+                      ? "text-green-900"
+                      : showIncorrect
+                        ? "text-red-900"
+                        : isSelected
+                          ? "text-white"
+                          : "text-gray-800",
+                  )}
+                >
+                  <MathText>{text}</MathText>
+                </span>
+              </div>
               {showCorrect ? (
                 <CheckCircle2
                   className="ml-1 shrink-0 text-green-600"

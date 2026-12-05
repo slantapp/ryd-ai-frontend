@@ -141,19 +141,19 @@
                 "type": "display",
                 "phase": "teach",
                 "title": "Clock to half past three",
-                "body": "The minute hand moves to 3:30 and the passed time is shaded.",
+                "body": "The hands start at 3:00, then sweep to half past three.",
                 "speak_body": false,
                 "advance": "manual",
                 "diagram": {
                   "kind": "clock",
                   "hour": 3,
-                  "minute": 30,
+                  "minute": 0,
                   "show_numbers": true,
-                  "alt": "Clock at half past three"
+                  "alt": "Clock moving from 3:00 to half past three"
                 },
                 "avatar": {
                   "timing": "with_display",
-                  "text": "The clock shows half past three.",
+                  "text": "Watch the hands move to half past three.",
                   "cues": [
                     { "say": "half past three", "do": { "set_time": "3:30" } }
                   ]
@@ -196,6 +196,67 @@
                 "avatar": {
                   "timing": "with_display",
                   "text": "Fourteen is one ten and four ones."
+                }
+              },
+              {
+                "id": "file3_kinds",
+                "type": "display",
+                "phase": "teach",
+                "title": "More built-in pictures",
+                "body": "Hundred chart, pattern, coins, fractions and the other Grade 1 kinds draw now — no yellow note.",
+                "speak_body": false,
+                "advance": "manual",
+                "diagram": {
+                  "kind": "fraction_model",
+                  "shape": "circle",
+                  "parts": 4,
+                  "shaded": 1,
+                  "alt": "One fourth shaded"
+                },
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "One of the four equal parts is shaded. That is one fourth.",
+                  "cues": [
+                    { "say": "One", "do": { "split": 4, "shade": 1 } },
+                    { "say": "fourth", "do": { "label": "1/4" } }
+                  ]
+                }
+              },
+              {
+                "id": "option_diagrams",
+                "type": "question",
+                "phase": "practice",
+                "advance": "on_answer",
+                "retry": {
+                  "max": 1,
+                  "hint": "Look for the clock that shows half past three.",
+                  "on_exhausted": "continue"
+                },
+                "avatar": {
+                  "on_ask": "Which clock shows half past three?",
+                  "on_correct": "Yes — that clock shows half past three.",
+                  "on_wrong": "Not that one. Look at the minute hand."
+                },
+                "question": {
+                  "id": "q_clock_options",
+                  "type": "multiple_choice",
+                  "question": "Which clock shows half past three?",
+                  "options": [
+                    {
+                      "text": "Clock A",
+                      "diagram": { "kind": "clock", "hour": 3, "minute": 0, "alt": "3:00" }
+                    },
+                    {
+                      "text": "Clock B",
+                      "diagram": { "kind": "clock", "hour": 3, "minute": 30, "alt": "3:30" }
+                    },
+                    {
+                      "text": "Clock C",
+                      "diagram": { "kind": "clock", "hour": 4, "minute": 0, "alt": "4:00" }
+                    }
+                  ],
+                  "answer": "Clock B",
+                  "explanation": "Half past three is 3:30."
                 }
               },
               {

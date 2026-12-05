@@ -43,21 +43,26 @@ export function DisplayBeatView({
   beat,
   cueState,
   cueDriven,
+  compactBody = false,
 }: {
   beat: DisplayBeat;
   cueState?: import("@/utils/mathCues").MathDiagramCueState | null;
   cueDriven?: boolean;
+  /** T3: tighter spacing so picture + caption + Continue fit one screen. */
+  compactBody?: boolean;
 }) {
   const meta = phaseMeta(beat.phase);
+  const body = beat.body?.trim() ?? "";
+  const longBody = body.length > 160;
   return (
     <Panel label={meta?.label ?? "Learn"}>
       {beat.title && (
-        <h2 className="mb-2 text-base font-bold text-gray-900 sm:text-lg">
+        <h2 className="mb-1.5 text-base font-bold text-gray-900 sm:mb-2 sm:text-lg">
           <MathText mode="marked">{beat.title}</MathText>
         </h2>
       )}
       {beat.diagram ? (
-        <div className="mb-3">
+        <div className="mb-2 sm:mb-3">
           <MathDiagram
             diagram={beat.diagram}
             cueState={cueState}
@@ -65,7 +70,20 @@ export function DisplayBeatView({
           />
         </div>
       ) : null}
-      <RichBody text={beat.body} highlightRow={cueState?.tableRow ?? null} />
+      {body ? (
+        compactBody && longBody ? (
+          <details className="group text-sm text-slate-700">
+            <summary className="cursor-pointer font-medium text-primary">
+              More
+            </summary>
+            <div className="mt-2">
+              <RichBody text={body} highlightRow={cueState?.tableRow ?? null} />
+            </div>
+          </details>
+        ) : (
+          <RichBody text={body} highlightRow={cueState?.tableRow ?? null} />
+        )
+      ) : null}
     </Panel>
   );
 }

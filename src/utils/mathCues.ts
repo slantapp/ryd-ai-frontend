@@ -164,20 +164,17 @@ export function applyCueAction(
     next.highlight = next.fill;
   }
   if (typeof action.take_away === "number") {
-    next.takeAway = Number(action.take_away);
-    const base =
-      typeof next.fill === "number"
-        ? next.fill
-        : typeof next.highlight === "number"
-          ? next.highlight
-          : 0;
-    // Absolute: k items have gone, so remaining = previous full count - k when known.
-    if (typeof next.fill === "number" || typeof next.highlight === "number") {
-      // Prefer interpreting as "k gone from current shown count" only when
-      // take_away is smaller than base; otherwise treat as absolute gone count.
-      const gone = Number(action.take_away);
-      next.fill = Math.max(0, base - gone);
-      next.highlight = next.fill;
+    // Absolute: k items have gone (count_row drops the last k). Do not rewrite
+    // highlight — remaining items keep their look until a later highlight cue.
+    const gone = Math.max(0, Number(action.take_away));
+    next.takeAway = gone;
+    if (typeof prev.fill === "number") {
+      // Ten-frame / fill-based kinds: restore pre-takeaway fill, then subtract gone.
+      const full =
+        typeof prev.takeAway === "number"
+          ? prev.fill + prev.takeAway
+          : prev.fill;
+      next.fill = Math.max(0, full - gone);
     }
   }
   if (action.total === true) next.total = true;

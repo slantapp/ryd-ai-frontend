@@ -122,6 +122,14 @@ test("take_away reduces fill", () => {
   let state = applyCueAction(initialCueState({}), { fill: 8 });
   state = applyCueAction(state, { take_away: 3 });
   assert.equal(state.fill, 5);
+  assert.equal(state.takeAway, 3);
+});
+
+test("take_away does not rewrite highlight on count_row", () => {
+  let state = applyCueAction({}, { highlight: 5 });
+  state = applyCueAction(state, { take_away: 2 });
+  assert.equal(state.takeAway, 2);
+  assert.equal(state.highlight, 5);
 });
 
 test("cueIndicesDueInSpoken fires in order from spoken-so-far", () => {

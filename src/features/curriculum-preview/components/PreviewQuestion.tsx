@@ -1,5 +1,11 @@
 import { CheckCircle, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import MathDiagram from "@/components/courses/math/MathDiagram";
+import {
+  mcOptionDiagram,
+  mcOptionText,
+  normalizeMcOptions,
+} from "@/utils/mcOptions";
 import type { Question } from "../types";
 
 interface PreviewQuestionProps {
@@ -32,9 +38,11 @@ export function PreviewQuestion({
 
       {question.type === "multiple_choice" && question.options && (
         <div className="min-w-0 space-y-2">
-          {question.options.map((option, index) => {
-            const isSelected = selectedAnswer === option;
-            const showCorrect = isSubmitted && option === question.answer;
+          {normalizeMcOptions(question.options).map((option, index) => {
+            const text = mcOptionText(option);
+            const diagram = mcOptionDiagram(option);
+            const isSelected = selectedAnswer === text;
+            const showCorrect = isSubmitted && text === question.answer;
             const showIncorrect = isSubmitted && isSelected && !isCorrect;
 
             return (
@@ -42,7 +50,7 @@ export function PreviewQuestion({
                 key={index}
                 type="button"
                 onClick={() =>
-                  !isSubmitted && !disabled && onSelectAnswer(option)
+                  !isSubmitted && !disabled && onSelectAnswer(text)
                 }
                 disabled={isSubmitted || disabled}
                 className={cn(
@@ -75,9 +83,19 @@ export function PreviewQuestion({
                     >
                       {String.fromCharCode(65 + index)}
                     </div>
-                    <span className="min-w-0 flex-1 text-sm font-medium leading-snug wrap-break-word text-gray-800">
-                      {option}
-                    </span>
+                    <div className="min-w-0 flex-1 space-y-2">
+                      {diagram ? (
+                        <div className="overflow-hidden rounded-md border border-slate-200 bg-white p-1">
+                          <MathDiagram
+                            diagram={diagram}
+                            className="pointer-events-none"
+                          />
+                        </div>
+                      ) : null}
+                      <span className="block text-sm font-medium leading-snug wrap-break-word text-gray-800">
+                        {text}
+                      </span>
+                    </div>
                   </div>
                   {showCorrect && (
                     <CheckCircle className="h-4 w-4 shrink-0 text-green-500" />

@@ -33,6 +33,7 @@ import { RichBody } from "@/features/curriculum-preview/v2/components/RichBody";
 import { compareFormulaAnswer } from "@/utils/formulaAnswer";
 import { toSpeech } from "@/utils/mathSpeech";
 import {
+  ANSWER_ATTEMPT_LIMIT,
   describeStoredAnswer,
   wrongAttemptOutcome,
 } from "@/utils/storedAnswer";
@@ -2056,6 +2057,16 @@ function MathCourseDetailsInner() {
           isSubmitted={isAnswerSubmitted}
           isCorrect={lastAnswerCorrect}
           expectedAnswer={currentQuestion.testCriteria?.expectedFormula}
+          showExpected={
+            // F2: only after retries are exhausted (or correct).
+            isAnswerSubmitted &&
+            (lastAnswerCorrect === true ||
+              wrongAttemptsRef.current >= ANSWER_ATTEMPT_LIMIT)
+          }
+          triesLeft={Math.max(
+            0,
+            ANSWER_ATTEMPT_LIMIT - wrongAttemptsRef.current,
+          )}
           keyboard={
             currentQuestion.keyboard as
               | import("@/components/courses/math/MathAnswerKeyboard").MathKeyboardKey[]

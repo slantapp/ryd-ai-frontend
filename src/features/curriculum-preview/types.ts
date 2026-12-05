@@ -11,7 +11,13 @@ export interface Question {
     | "formula_test"
     | "number_line_place";
   question: string;
-  options?: string[];
+  options?: Array<
+    | string
+    | {
+        text: string;
+        diagram?: import("@/utils/mathDiagram").MathDiagram;
+      }
+  >;
   answer?: string | boolean | number;
   explanation?: string;
   code_example?: CodeExample;

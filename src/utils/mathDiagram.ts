@@ -1,5 +1,11 @@
 /** Curriculum diagram payloads for maths display / question cards. */
 
+import {
+  FILE3_KINDS,
+  file3ToDataUrl,
+  type File3CueOpts,
+} from "./mathDiagramKinds";
+
 export type MathDiagramSvg = {
   kind: "svg";
   svg: string;
@@ -40,10 +46,45 @@ export type MathDiagramClock = {
 export type MathDiagramCountRow = {
   kind: "count_row";
   item?: string;
-  count: number;
+  /** Total items. Optional when `groups`×`per_group` or `rows`×`cols` is given. */
+  count?: number;
+  groups?: number;
+  per_group?: number;
+  rows?: number;
+  cols?: number;
   alt?: string;
   count_along?: boolean;
 };
+
+/** Resolve count_row total from count, groups×per_group, or rows×cols. */
+export function resolveCountRowCount(d: {
+  count?: unknown;
+  groups?: unknown;
+  per_group?: unknown;
+  rows?: unknown;
+  cols?: unknown;
+}): number | null {
+  if (typeof d.count === "number" && Number.isFinite(d.count)) {
+    return Math.max(0, Math.trunc(d.count));
+  }
+  if (
+    typeof d.groups === "number" &&
+    typeof d.per_group === "number" &&
+    Number.isFinite(d.groups) &&
+    Number.isFinite(d.per_group)
+  ) {
+    return Math.max(0, Math.trunc(d.groups) * Math.trunc(d.per_group));
+  }
+  if (
+    typeof d.rows === "number" &&
+    typeof d.cols === "number" &&
+    Number.isFinite(d.rows) &&
+    Number.isFinite(d.cols)
+  ) {
+    return Math.max(0, Math.trunc(d.rows) * Math.trunc(d.cols));
+  }
+  return null;
+}
 
 export type MathDiagramBalance = {
   kind: "balance";
@@ -102,10 +143,11 @@ export function buildNumberLineSvg(
   const min = Number(d.min);
   const max = Number(d.max);
   const step = d.step && d.step > 0 ? d.step : 1;
-  const width = 420;
-  const height = 110;
-  const padX = 28;
-  const axisY = 58;
+  const width = 440;
+  const height = 120;
+  // Extra side padding so the frog on min/max is not clipped.
+  const padX = 40;
+  const axisY = 62;
   const usable = width - padX * 2;
   const span = Math.max(max - min, step);
   const xAt = (n: number) => padX + ((n - min) / span) * usable;
@@ -258,6 +300,16 @@ export function buildTenFrameSvg(
   );
 }
 
+/** Parse "h:mm" into hour/minute. */
+export function parseClockTime(
+  value: string | null | undefined,
+): { hour: number; minute: number } | null {
+  if (!value) return null;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  if (!m) return null;
+  return { hour: Number(m[1]), minute: Number(m[2]) };
+}
+
 /** Analogue clock face with optional passed-time shading (mockup 2, scene 4). */
 export function buildClockSvg(
   d: MathDiagramClock,
@@ -266,10 +318,10 @@ export function buildClockSvg(
   let hour = Number(d.hour) || 0;
   let minute = Number(d.minute) || 0;
   if (opts?.timeOverride) {
-    const m = /^(\d{1,2}):(\d{2})$/.exec(opts.timeOverride.trim());
-    if (m) {
-      hour = Number(m[1]);
-      minute = Number(m[2]);
+    const parsed = parseClockTime(opts.timeOverride);
+    if (parsed) {
+      hour = parsed.hour;
+      minute = parsed.minute;
     }
   }
   const size = 220;
@@ -344,117 +396,164 @@ export function buildClockSvg(
 /** Row of emoji / items for counting along (mockup 1, scene 1). */
 export function buildCountRowSvg(
   d: MathDiagramCountRow,
-  opts?: { highlight?: number | null; total?: boolean },
+  opts?: { highlight?: number | null; total?: boolean; takeAway?: number | null },
 ): string {
-  const count = Math.max(0, Math.min(20, Number(d.count) || 0));
+  const resolved = resolveCountRowCount(d);
+  const count = Math.max(0, Math.min(20, resolved ?? 0));
   const item = d.item || "🍎";
   const highlight = opts?.highlight ?? null;
   const showTotal = opts?.total === true;
-  const cell = 56;
-  const width = Math.max(140, count * cell + 32);
-  const height = showTotal ? 110 : 90;
+  const takeAway = Math.max(0, Number(opts?.takeAway ?? 0) || 0);
+  // Original sizing: ~56px cells, room for badges + 1.25× grow from bottom.
+  const gapFactor = 1.55;
+  const cell = Math.min(56, Math.max(36, Math.floor(360 / Math.max(count, 1))));
+  const pitch = cell * gapFactor;
+  const width = Math.max(160, count * pitch + 40);
+  const height = showTotal ? 130 : 112;
+  const baselineY = 88;
   const parts: string[] = [];
-  
-  // Add SVG filter for glow effect on active item
-  parts.push(`<defs>
-    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
-      <feMerge>
-        <feMergeNode in="coloredBlur"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-  </defs>`);
-  
+
   for (let i = 1; i <= count; i++) {
-    const x = 16 + (i - 0.5) * cell;
-    // Total reveal: every item full colour with its badge (mockup 1).
-    const active = !showTotal && highlight != null && i === highlight;
-    const counted = showTotal || (highlight != null && i <= highlight);
-    const faded = !showTotal && highlight != null && i > highlight;
-    const scale = active ? 1.4 : counted ? 1.05 : 1;
-    const opacity = faded ? 0.3 : 1;
-    const y = active ? 42 : 46; // Active item pops up slightly
-    
+    const x = 20 + (i - 0.5) * pitch;
+    const removed = takeAway > 0 && i > count - takeAway;
+    const active =
+      !showTotal && !removed && highlight != null && i === highlight;
+    const counted =
+      !removed && (showTotal || (highlight != null && i <= highlight));
+    const faded =
+      !removed && !showTotal && (highlight == null || i > highlight);
+    const scale = active ? 1.25 : 1;
+    const opacity = removed ? 0.2 : faded ? 0.35 : 1;
+
+    if (removed) {
+      parts.push(
+        `<g transform="translate(${x} ${baselineY})" opacity="0.45">` +
+          `<rect x="${-cell / 2}" y="${-cell}" width="${cell}" height="${cell}" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 3" rx="8"/>` +
+          `</g>`,
+      );
+      continue;
+    }
+
+    const badge = counted
+      ? `<g transform="translate(${x} ${baselineY - cell - 14})">` +
+        `<circle cx="0" cy="0" r="12" fill="${active ? "#f59e0b" : "#fbbf24"}"/>` +
+        `<text text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="800" fill="#fff">${i}</text>` +
+        `</g>`
+      : "";
+
     parts.push(
-      `<g transform="translate(${x} ${y}) scale(${scale})" opacity="${opacity}"${active ? ' filter="url(#glow)"' : ""}>` +
-        // Background circle for active item
-        (active ? `<circle cx="0" cy="0" r="28" fill="#fef3c7"/>` : "") +
-        `<text text-anchor="middle" dominant-baseline="central" font-size="36">${escapeXml(item)}</text>` +
+      badge +
+        `<g transform="translate(${x} ${baselineY}) scale(${scale})" opacity="${opacity}">` +
+        (active
+          ? `<circle cx="0" cy="${-cell / 2}" r="${cell / 2 + 2}" fill="#fef3c7"/>`
+          : "") +
+        `<text x="0" y="${-cell / 2}" text-anchor="middle" dominant-baseline="central" font-size="36">${escapeXml(item)}</text>` +
         (counted
-          ? `<circle cx="0" cy="0" r="26" fill="none" stroke="${active ? "#f59e0b" : "#eab308"}" stroke-width="${active ? 4 : 3}"/>` +
-            `<circle cx="0" cy="-36" r="12" fill="${active ? "#f59e0b" : "#fbbf24"}"/>` +
-            `<text y="-36" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="800" fill="#fff">${i}</text>`
+          ? `<circle cx="0" cy="${-cell / 2}" r="${cell / 2}" fill="none" stroke="${active ? "#f59e0b" : "#eab308"}" stroke-width="${active ? 4 : 3}"/>`
           : "") +
         `</g>`,
     );
   }
   if (showTotal) {
-    // Total badge at the bottom
     const totalX = width / 2;
     parts.push(
       `<rect x="${totalX - 40}" y="${height - 28}" width="80" height="26" rx="13" fill="#0f172a"/>` +
-      `<text x="${totalX}" y="${height - 11}" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">Total: ${count}</text>`,
+        `<text x="${totalX}" y="${height - 11}" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">Total: ${count - takeAway}</text>`,
     );
   }
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" overflow="visible">` +
     parts.join("") +
     `</svg>`
   );
 }
 
-/** Balance scale (equal sign / equation cue). tip: -1 left, 0 level, 1 right. */
+function resolveBalanceTip(
+  tip: unknown,
+  left: unknown,
+  right: unknown,
+): number {
+  if (tip === -1 || tip === 0 || tip === 1) return tip as number;
+  const ln = typeof left === "number" ? left : Number(String(left ?? "").trim());
+  const rn =
+    typeof right === "number" ? right : Number(String(right ?? "").trim());
+  if (Number.isFinite(ln) && Number.isFinite(rn)) {
+    if (ln < rn) return 1;
+    if (ln > rn) return -1;
+    return 0;
+  }
+  return 0;
+}
+
+/** Balance scale with triangle stand and hanging pans. */
 export function buildBalanceSvg(
   d: MathDiagramBalance,
-  opts?: { tip?: -1 | 0 | 1 | null; left?: string | number | null; right?: string | number | null },
+  opts?: {
+    tip?: -1 | 0 | 1 | null;
+    left?: string | number | null;
+    right?: string | number | null;
+  },
 ): string {
-  const tip = (opts?.tip ?? d.tip ?? 0) as number;
   const left = opts?.left ?? d.left ?? "";
   const right = opts?.right ?? d.right ?? "";
-  const angle = tip < 0 ? -12 : tip > 0 ? 12 : 0;
-  const width = 320;
-  const height = 180;
+  const tip = resolveBalanceTip(opts?.tip ?? d.tip, left, right);
+  const angle = tip < 0 ? -10 : tip > 0 ? 10 : 0;
+  const width = 340;
+  const height = 200;
+  const cx = 170;
+  const beamY = 70;
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img">` +
-    `<line x1="160" y1="40" x2="160" y2="130" stroke="#334155" stroke-width="6"/>` +
-    `<polygon points="145,130 175,130 160,155" fill="#334155"/>` +
-    `<g transform="rotate(${angle} 160 50)">` +
-    `<line x1="40" y1="50" x2="280" y2="50" stroke="#0f172a" stroke-width="5" stroke-linecap="round"/>` +
-    `<rect x="50" y="55" width="70" height="40" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>` +
-    `<text x="85" y="82" text-anchor="middle" font-size="16" font-weight="700" fill="#92400e">${escapeXml(String(left))}</text>` +
-    `<rect x="200" y="55" width="70" height="40" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>` +
-    `<text x="235" y="82" text-anchor="middle" font-size="16" font-weight="700" fill="#1e3a8a">${escapeXml(String(right))}</text>` +
+    // Triangle stand
+    `<polygon points="${cx},78 ${cx - 28},160 ${cx + 28},160" fill="#64748b"/>` +
+    `<rect x="${cx - 36}" y="158" width="72" height="10" rx="3" fill="#334155"/>` +
+    `<g transform="rotate(${angle} ${cx} ${beamY})">` +
+    `<line x1="40" y1="${beamY}" x2="300" y2="${beamY}" stroke="#0f172a" stroke-width="6" stroke-linecap="round"/>` +
+    // Left pan hanging
+    `<line x1="70" y1="${beamY}" x2="70" y2="110" stroke="#475569" stroke-width="2"/>` +
+    `<line x1="55" y1="${beamY}" x2="70" y2="110" stroke="#475569" stroke-width="1.5"/>` +
+    `<line x1="85" y1="${beamY}" x2="70" y2="110" stroke="#475569" stroke-width="1.5"/>` +
+    `<ellipse cx="70" cy="118" rx="36" ry="10" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>` +
+    `<text x="70" y="122" text-anchor="middle" font-size="15" font-weight="700" fill="#92400e">${escapeXml(String(left))}</text>` +
+    // Right pan hanging
+    `<line x1="270" y1="${beamY}" x2="270" y2="110" stroke="#475569" stroke-width="2"/>` +
+    `<line x1="255" y1="${beamY}" x2="270" y2="110" stroke="#475569" stroke-width="1.5"/>` +
+    `<line x1="285" y1="${beamY}" x2="270" y2="110" stroke="#475569" stroke-width="1.5"/>` +
+    `<ellipse cx="270" cy="118" rx="36" ry="10" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>` +
+    `<text x="270" y="122" text-anchor="middle" font-size="15" font-weight="700" fill="#1e3a8a">${escapeXml(String(right))}</text>` +
     `</g></svg>`
   );
 }
 
-/** Tens rods + ones cubes (place value). */
+/** Tens rods (drawn as ten joined cubes) + ones cubes. */
 export function buildBaseTenSvg(
   d: MathDiagramBaseTen,
   opts?: { tens?: number | null; ones?: number | null },
 ): string {
   const tens = Math.max(0, Math.min(9, Number(opts?.tens ?? d.tens ?? 0)));
   const ones = Math.max(0, Math.min(20, Number(opts?.ones ?? d.ones ?? 0)));
+  const cube = 16;
   const parts: string[] = [];
   let x = 12;
   for (let t = 0; t < tens; t++) {
-    parts.push(
-      `<rect x="${x}" y="16" width="18" height="100" rx="3" fill="#ea580c" stroke="#9a3412" stroke-width="1.5"/>`,
-    );
-    x += 26;
+    for (let i = 0; i < 10; i++) {
+      parts.push(
+        `<rect x="${x}" y="${16 + i * cube}" width="${cube}" height="${cube}" fill="#ea580c" stroke="#9a3412" stroke-width="1"/>`,
+      );
+    }
+    x += cube + 10;
   }
   x += 8;
   for (let o = 0; o < ones; o++) {
     const col = o % 5;
     const row = Math.floor(o / 5);
     parts.push(
-      `<rect x="${x + col * 22}" y="${16 + row * 22}" width="18" height="18" rx="3" fill="#fbbf24" stroke="#b45309" stroke-width="1.5"/>`,
+      `<rect x="${x + col * (cube + 4)}" y="${16 + row * (cube + 4)}" width="${cube}" height="${cube}" rx="2" fill="#fbbf24" stroke="#b45309" stroke-width="1.5"/>`,
     );
   }
-  const width = Math.max(160, x + Math.min(ones, 5) * 22 + 20);
+  const width = Math.max(180, x + Math.min(ones, 5) * (cube + 4) + 24);
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 140" role="img">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 190" role="img">` +
     parts.join("") +
     `</svg>`
   );
@@ -478,7 +577,8 @@ export function diagramAlt(diagram: MathDiagram): string {
   }
   if (diagram.kind === "count_row") {
     const d = diagram as MathDiagramCountRow;
-    return `A row of ${d.count} items`;
+    const n = resolveCountRowCount(d) ?? 0;
+    return `A row of ${n} items`;
   }
   if (diagram.kind === "balance") {
     return "A balance scale";
@@ -486,6 +586,9 @@ export function diagramAlt(diagram: MathDiagram): string {
   if (diagram.kind === "base_ten") {
     const d = diagram as MathDiagramBaseTen;
     return `Base-ten blocks: ${d.tens ?? 0} tens and ${d.ones ?? 0} ones`;
+  }
+  if ((FILE3_KINDS as readonly string[]).includes(diagram.kind)) {
+    return diagram.alt?.trim() || `A ${diagram.kind.replace(/_/g, " ")} diagram`;
   }
   return "Maths diagram";
 }
@@ -496,6 +599,7 @@ export function diagramToDataUrl(
     fill?: number | null;
     highlight?: number | null;
     total?: boolean;
+    takeAway?: number | null;
     time?: string | null;
     hopTo?: number | null;
     cueDriven?: boolean;
@@ -504,6 +608,18 @@ export function diagramToDataUrl(
     right?: string | number | null;
     tens?: number | null;
     ones?: number | null;
+    litCells?: number[] | null;
+    show?: number | null;
+    core?: boolean | null;
+    deal?: number | null;
+    split?: number | null;
+    shade?: number | null;
+    step?: number | null;
+    tally?: number | null;
+    grow?: [number, number] | null;
+    fold?: boolean | null;
+    joined?: boolean | null;
+    matched?: boolean | null;
   },
 ): string | null {
   if (diagram.kind === "svg" && typeof diagram.svg === "string") {
@@ -534,6 +650,7 @@ export function diagramToDataUrl(
       buildCountRowSvg(diagram as MathDiagramCountRow, {
         highlight: cue?.highlight,
         total: cue?.total,
+        takeAway: cue?.takeAway,
       }),
     );
   }
@@ -552,6 +669,28 @@ export function diagramToDataUrl(
         tens: cue?.tens,
         ones: cue?.ones,
       }),
+    );
+  }
+  if ((FILE3_KINDS as readonly string[]).includes(diagram.kind)) {
+    const file3Cue: File3CueOpts = {
+      fill: cue?.fill,
+      highlight: cue?.highlight,
+      total: cue?.total,
+      litCells: cue?.litCells,
+      show: cue?.show,
+      core: cue?.core,
+      deal: cue?.deal,
+      split: cue?.split,
+      shade: cue?.shade,
+      step: cue?.step,
+      tally: cue?.tally,
+      grow: cue?.grow,
+      fold: cue?.fold,
+    };
+    return file3ToDataUrl(
+      diagram.kind,
+      diagram as unknown as Record<string, unknown>,
+      file3Cue,
     );
   }
   const fallbackSvg =

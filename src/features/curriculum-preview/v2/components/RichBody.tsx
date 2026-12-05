@@ -184,8 +184,8 @@ function MarkdownTable({
   const [header, ...body] = rows;
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200">
-      <table className="min-w-full border-collapse text-left text-sm">
+    <div className="overflow-hidden rounded-lg border border-slate-200">
+      <table className="w-full table-fixed border-collapse text-left text-sm">
         <thead className="bg-slate-50">
           <tr>
             {header.map((cell, i) => (
@@ -206,8 +206,9 @@ function MarkdownTable({
                 key={ri}
                 className={
                   lit
-                    ? "bg-amber-100 font-semibold text-amber-950 scale-[1.01] transition"
-                    : "odd:bg-white even:bg-slate-50/60 transition"
+                    ? // T7: colour + bold only — no scale (keeps table width stable).
+                      "bg-amber-100 font-semibold text-amber-950 transition-colors"
+                    : "odd:bg-white even:bg-slate-50/60 transition-colors"
                 }
               >
                 {row.map((cell, ci) => (

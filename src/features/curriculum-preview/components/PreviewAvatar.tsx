@@ -1,5 +1,8 @@
 import { useRef, useMemo, useCallback, useState, useEffect, type RefObject } from "react";
-import NarratorAvatar, { type NarratorAvatarRef as PackageNarratorAvatarRef } from "@thattobi/narrator-avatar";
+import NarratorAvatar, {
+  type NarratorAvatarRef as PackageNarratorAvatarRef,
+  type SpokenWordEvent,
+} from "@thattobii/narrator-avatar";
 import { Volume2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -33,6 +36,8 @@ type NarratorAvatarRef = PackageNarratorAvatarRef & {
 export type SpeakOptions = {
   show?: AvatarShowReplacement[];
   gesture?: NormalizedAvatarGesture | null;
+  /** Maths cues: word indices the avatar must start exactly on time. */
+  anchorWords?: number[];
 };
 
 export interface PreviewAvatarHandle {
@@ -72,6 +77,7 @@ type PreviewAvatarViewProps = {
   onSpeechStart: () => void;
   onSpeechEnd: () => void;
   onSubtitle: (text: string) => void;
+  onWord: (event: SpokenWordEvent) => void;
   onMobileAudioUnlock: () => void;
 };
 
@@ -86,6 +92,7 @@ function PreviewAvatarView({
   onSpeechStart,
   onSpeechEnd,
   onSubtitle,
+  onWord,
   onMobileAudioUnlock,
 }: PreviewAvatarViewProps) {
   return (
@@ -99,6 +106,7 @@ function PreviewAvatarView({
         onSpeechStart={onSpeechStart}
         onSpeechEnd={onSpeechEnd}
         onSubtitle={onSubtitle}
+        onWord={onWord}
         className={PREVIEW_AVATAR_CLASS}
       />
       {showUnlockOverlay && showMobileAudioUnlock && (
@@ -156,6 +164,8 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
   const [currentSubtitle, setCurrentSubtitle] = useState("");
   /** Raw spoken-so-far from the avatar (before `avatar.show` subtitle swaps). */
   const [spokenProgress, setSpokenProgress] = useState("");
+  /** Latest global word index from avatar onWord (−1 = none this utterance). */
+  const [spokenWordIndex, setSpokenWordIndex] = useState(-1);
   const [localInstructor, setLocalInstructor] =
     useState<InstructorType>("woman");
 
@@ -222,8 +232,15 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
         const gen = ++utteranceGenRef.current;
         activeUtteranceRef.current = gen;
         setAwaitingSpeech(true);
+        setSpokenWordIndex(-1);
         playAvatarGesture(avatarRef.current, utterance.gesture);
-        avatarRef.current!.speakText(utterance.text);
+        if (utterance.anchorWords?.length) {
+          avatarRef.current!.speakText(utterance.text, {
+            anchorWords: utterance.anchorWords,
+          });
+        } else {
+          avatarRef.current!.speakText(utterance.text);
+        }
       } catch (error) {
         console.warn("Error speaking text:", error);
         setAwaitingSpeech(false);
@@ -239,6 +256,9 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
         text,
         show: options?.show,
         gesture: options?.gesture ?? undefined,
+        ...(options?.anchorWords?.length
+          ? { anchorWords: options.anchorWords }
+          : {}),
       };
 
       // Queue when the 3D avatar is still loading or was remounted (stale ready flag).
@@ -314,6 +334,7 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
     setAwaitingSpeech(true);
     setCurrentSubtitle("");
     setSpokenProgress("");
+    setSpokenWordIndex(-1);
 
     // Keep the AudioContext alive inside this tap (WebKit autoplay policy).
     void avatar.resumeAudioContext?.().catch(() => {
@@ -366,6 +387,7 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
       setIsPaused(false);
       setCurrentSubtitle("");
       setSpokenProgress("");
+      setSpokenWordIndex(-1);
     } catch (error) {
       console.warn("Error stopping speech:", error);
     }
@@ -426,6 +448,7 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
     setIsPaused(false);
     setCurrentSubtitle("");
     setSpokenProgress("");
+    setSpokenWordIndex(-1);
     rewindTracker.reset();
     const hadQueuedSpeech = pendingSpeechQueueRef.current.length > 0;
     flushNextQueuedSpeech();
@@ -470,6 +493,7 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
     setIsPaused(false);
     setCurrentSubtitle("");
     setSpokenProgress("");
+    setSpokenWordIndex(-1);
 
     skipTimerRef.current = window.setTimeout(() => {
       skipTimerRef.current = null;
@@ -486,6 +510,12 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
     },
     [rewindTracker],
   );
+
+  const handleWord = useCallback((event: SpokenWordEvent) => {
+    if (typeof event?.globalWordIndex === "number") {
+      setSpokenWordIndex(event.globalWordIndex);
+    }
+  }, []);
 
   const setDefaultShow = useCallback((show?: AvatarShowReplacement[]) => {
     defaultShowRef.current = show && show.length > 0 ? show : undefined;
@@ -550,6 +580,7 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
         onSpeechStart={handleSpeechStart}
         onSpeechEnd={handleSpeechEnd}
         onSubtitle={handleSubtitle}
+        onWord={handleWord}
         onMobileAudioUnlock={handleMobileAudioUnlock}
       />
     ),
@@ -559,6 +590,7 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
       handleSpeechStart,
       handleSpeechEnd,
       handleSubtitle,
+      handleWord,
       showMobileAudioUnlock,
       handleMobileAudioUnlock,
       selectedInstructor,
@@ -594,6 +626,7 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
     skipSpeaking,
     currentSubtitle,
     spokenProgress,
+    spokenWordIndex,
     selectedInstructor,
     setSelectedInstructor,
     showMobileAudioUnlock,

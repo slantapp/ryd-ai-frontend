@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import NarratorAvatar, { type NarratorAvatarRef } from "@thattobi/narrator-avatar";
+import NarratorAvatar, { type NarratorAvatarRef } from "@thattobii/narrator-avatar";
 import { Check, Clipboard, Hand, Loader2, Play, Square, Volume2 } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";

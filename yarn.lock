@@ -1788,10 +1788,10 @@
   dependencies:
     "@tanstack/query-core" "5.90.12"
 
-"@thattobi/narrator-avatar@^1.1.11":
-  version "1.1.11"
-  resolved "https://registry.npmjs.org/@thattobi/narrator-avatar/-/narrator-avatar-1.1.11.tgz"
-  integrity sha512-OSUBviW2rs/oMdAteAMNk8K15e0l49ynkUhZ99RpiiaETSEIU2zojkfRE4a1cbsjK47jVWkyertDKpdqIgX+iw==
+"@thattobii/narrator-avatar@^1.2.4":
+  version "1.2.4"
+  resolved "https://registry.npmjs.org/@thattobii/narrator-avatar/-/narrator-avatar-1.2.4.tgz"
+  integrity sha512-KcSw/WX1PnS620w0nm9MZxORWjsUiBBE87l7hOR2m96bEpdHMdJmIdneRJlwWv3jBEg2TjqN8i852I6RpXbDeA==
   dependencies:
     "@met4citizen/headaudio" "^0.1.0"
     "@met4citizen/talkinghead" "^1.7.0"

@@ -31,7 +31,7 @@
     "@sage-rsc/talking-head-react": "^1.8.8",
     "@tailwindcss/vite": "^4.1.13",
     "@tanstack/react-query": "^5.90.12",
-    "@thattobi/narrator-avatar": "^1.1.11",
+    "@thattobii/narrator-avatar": "^1.2.4",
     "axios": "^1.12.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

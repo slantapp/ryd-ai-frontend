@@ -1,0 +1,1481 @@
+{
+  "slug": "math-fix-verification-dec8",
+  "schema_version": 2,
+  "curriculum": {
+    "title": "Maths Fix Verification (Dec 8 full pack)",
+    "category": "mathematics",
+    "language": "en",
+    "description": "Full preview pack for the Dec 5/8 maths animation fixes (D1–D30), with every cue starting at a pause for exact sync. Pair with 'Maths Animation Check - 4 Must Not Import.json' for E8 (must refuse).",
+    "age": 6,
+    "class": "Grade 1",
+    "grade": 1,
+    "level": "Beginner",
+    "duration": "45",
+    "defaults": {
+      "avatar": {
+        "intro_template": "Let's begin: {{lesson_title}}.",
+        "continue_prompt": "Tap Continue.",
+        "correct_feedback": "Correct.",
+        "incorrect_feedback": "Not quite.",
+        "lesson_complete_template": "{{lesson_title}} is finished."
+      },
+      "advance": {
+        "pause_min_seconds": 1
+      },
+      "question_retry": {
+        "max": 0,
+        "on_exhausted": "continue"
+      }
+    },
+    "modules": [
+      {
+        "id": "module_01",
+        "title": "Engine and Questions",
+        "unlock": null,
+        "lessons": [
+          {
+            "id": "module_01__lesson_01",
+            "title": "1: Timing and Cues",
+            "goal": "check pictures change on her words, every cue fires, and whole words only.",
+            "estimated_minutes": 6,
+            "flow": [
+              {
+                "id": "intro",
+                "type": "display",
+                "phase": "teach",
+                "title": "Start: Dec 8 fix verification",
+                "body": "Full pack for the Dec 5/8 maths animation fixes. Walk every screen in preview.\n\n**Coverage:** D1–D6 timing/cues (E1,E3,E4,E7,F4,M1) · D7–D12 questions (E6,M3,M4,B1) · D13–D21 File 3 kinds (K1–K9,E5,L2) · D22–D27 actions (M5,F1–F3) · D28–D30 money/More/output (M1,M2,M6).\n\n**Sync rule:** every cue now starts right after a pause (line start, comma or full stop), so each picture should move exactly as she starts the word. The preview should show no cue-sync warnings for this pack.\n\n**E8:** also try importing 'Maths Animation Check - 4 Must Not Import.json': preview/API must refuse it.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "This pack checks every maths picture fix. Watch each picture move with my words. Tap Continue after each screen."
+                }
+              },
+              {
+                "id": "d1",
+                "type": "display",
+                "phase": "teach",
+                "title": "D1: Count the apples",
+                "body": "**Shows issue:** E1 (early), E7 (flicker after the total) (developer note).\n\n**A1 passes if:** the apple that grows is always the one she is saying, on that word; no badges before 'One'; the total only at the end.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D1. Let's count the apples together. One, two, three, four, five. There are five apples.",
+                  "cues": [
+                    {
+                      "say": "One",
+                      "do": {
+                        "highlight": 1
+                      }
+                    },
+                    {
+                      "say": "two",
+                      "do": {
+                        "highlight": 2
+                      }
+                    },
+                    {
+                      "say": "three",
+                      "do": {
+                        "highlight": 3
+                      }
+                    },
+                    {
+                      "say": "four",
+                      "do": {
+                        "highlight": 4
+                      }
+                    },
+                    {
+                      "say": "five.",
+                      "do": {
+                        "highlight": 5
+                      }
+                    },
+                    {
+                      "say": "There are five apples",
+                      "do": {
+                        "total": true
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "count_row",
+                  "item": "🍎",
+                  "count": 5,
+                  "alt": "Five apples in a row"
+                }
+              },
+              {
+                "id": "d2",
+                "type": "display",
+                "phase": "teach",
+                "title": "D2: Both frames fill",
+                "body": "**Shows issue:** E1 (each counter about half a second early) (developer note).\n\n**C3 passes if:** twelve counters, one per word; the first frame is full before the second one starts.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D2. Fill both frames. One, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve. Twelve counters."
+                },
+                "diagram": {
+                  "kind": "ten_frame",
+                  "frames": 2,
+                  "filled": 12,
+                  "count_along": true,
+                  "alt": "Two ten frames filling to 12"
+                }
+              },
+              {
+                "id": "d3",
+                "type": "display",
+                "phase": "teach",
+                "title": "D3: Table rows, single words",
+                "body": "**Shows issue:** E3 (middle rows never light), M1 (table hidden behind More) (developer note).\n\n| Number | Word | Picture |\n|---|---|---|\n| 0 | zero | |\n| 1 | one | 🍎 |\n| 2 | two | 🍎🍎 |\n| 3 | three | 🍎🍎🍎 |\n| 4 | four | 🍎🍎🍎🍎 |\n\n**C1b passes if:** each row lights on its word. If C1b works and C1 didn't, cues of two or more words are the problem.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D3. Zero means none. One, two, three, four.",
+                  "cues": [
+                    {
+                      "say": "Zero means none",
+                      "do": {
+                        "table_row": 1
+                      }
+                    },
+                    {
+                      "say": "one",
+                      "do": {
+                        "table_row": 2
+                      }
+                    },
+                    {
+                      "say": "two",
+                      "do": {
+                        "table_row": 3
+                      }
+                    },
+                    {
+                      "say": "three",
+                      "do": {
+                        "table_row": 4
+                      }
+                    },
+                    {
+                      "say": "four.",
+                      "do": {
+                        "table_row": 5
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "d4",
+                "type": "display",
+                "phase": "teach",
+                "title": "D4: Table rows",
+                "body": "**Shows issue:** E3, M1 (developer note).\n\n| Number | Word | Picture |\n|---|---|---|\n| 0 | zero | |\n| 1 | one | 🍎 |\n| 2 | two | 🍎🍎 |\n| 3 | three | 🍎🍎🍎 |\n| 4 | four | 🍎🍎🍎🍎 |\n\n**C1 passes if:** one row lit at a time, always the one she is saying; the header row never lights.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D4. Zero means none. One apple, two apples, three apples, four apples.",
+                  "cues": [
+                    {
+                      "say": "Zero means none",
+                      "do": {
+                        "table_row": 1
+                      }
+                    },
+                    {
+                      "say": "one apple",
+                      "do": {
+                        "table_row": 2
+                      }
+                    },
+                    {
+                      "say": "two apples",
+                      "do": {
+                        "table_row": 3
+                      }
+                    },
+                    {
+                      "say": "three apples",
+                      "do": {
+                        "table_row": 4
+                      }
+                    },
+                    {
+                      "say": "four apples",
+                      "do": {
+                        "table_row": 5
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "d5",
+                "type": "display",
+                "phase": "teach",
+                "title": "D5: Balance moves",
+                "body": "**Shows issue:** E3 and F4 (the right-hand cue does nothing; it levels only at the end) (developer note).\n\n**P8 passes if:** tips left after 3, right after 5, and levels only when the left reaches 5.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D5. Three on this side, five on that side. It tips. Add two more here. Now both sides are equal.",
+                  "cues": [
+                    {
+                      "say": "Three on this side",
+                      "do": {
+                        "left": 3
+                      }
+                    },
+                    {
+                      "say": "five on that side",
+                      "do": {
+                        "right": 5
+                      }
+                    },
+                    {
+                      "say": "Add two more here",
+                      "do": {
+                        "left": 5
+                      }
+                    },
+                    {
+                      "say": "Now both sides are equal",
+                      "do": {
+                        "label": "3 + 2 = 5"
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "balance",
+                  "left": "0",
+                  "right": "0",
+                  "alt": "An empty balance"
+                }
+              },
+              {
+                "id": "d6",
+                "type": "display",
+                "phase": "teach",
+                "title": "D6: Whole words only",
+                "body": "**Shows issue:** E4 (whole words only: 'Ten' must not fire on 'tens') (developer note).\n\n**N1 passes if:** 10, 20, 30, 40, 50 light one per word and stay lit.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D6. Count by tens. Ten, twenty, thirty, forty, fifty.",
+                  "cues": [
+                    {
+                      "say": "Ten,",
+                      "do": {
+                        "highlight": 10
+                      }
+                    },
+                    {
+                      "say": "twenty,",
+                      "do": {
+                        "highlight": 20
+                      }
+                    },
+                    {
+                      "say": "thirty,",
+                      "do": {
+                        "highlight": 30
+                      }
+                    },
+                    {
+                      "say": "forty,",
+                      "do": {
+                        "highlight": 40
+                      }
+                    },
+                    {
+                      "say": "fifty.",
+                      "do": {
+                        "highlight": 50
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "hundred_chart",
+                  "max": 100,
+                  "alt": "A hundred chart"
+                }
+              },
+              {
+                "id": "recap",
+                "type": "recap",
+                "phase": "reflect",
+                "avatar": {
+                  "text": "Write down the codes that failed."
+                },
+                "points": [
+                  "Start: How to use this test",
+                  "D1: Count the apples",
+                  "D2: Both frames fill",
+                  "D3: Table rows, single words",
+                  "D4: Table rows",
+                  "D5: Balance moves",
+                  "D6: Whole words only"
+                ],
+                "advance": "auto"
+              },
+              {
+                "id": "bridge_next",
+                "type": "bridge",
+                "phase": "reflect",
+                "next": "module_01__lesson_02",
+                "avatar": {
+                  "text": "Next part."
+                },
+                "advance": "manual"
+              }
+            ]
+          },
+          {
+            "id": "module_01__lesson_02",
+            "title": "2: Question Screens",
+            "goal": "check cues on questions and the question layout.",
+            "estimated_minutes": 6,
+            "flow": [
+              {
+                "id": "d7",
+                "type": "question",
+                "phase": "practice",
+                "advance": "on_answer",
+                "retry": {
+                  "max": 0,
+                  "hint": "Write down what you saw, then go on.",
+                  "on_exhausted": "continue"
+                },
+                "diagram": {
+                  "kind": "count_row",
+                  "item": "🎈",
+                  "count": 4,
+                  "alt": "Four balloons"
+                },
+                "avatar": {
+                  "text": "Check D7. Let's count the balloons. One, two, three, four.",
+                  "on_ask": "How many balloons?",
+                  "on_correct": "Correct.",
+                  "on_wrong": "Not quite.",
+                  "cues": [
+                    {
+                      "say": "One",
+                      "do": {
+                        "highlight": 1
+                      }
+                    },
+                    {
+                      "say": "two",
+                      "do": {
+                        "highlight": 2
+                      }
+                    },
+                    {
+                      "say": "three",
+                      "do": {
+                        "highlight": 3
+                      }
+                    },
+                    {
+                      "say": "four.",
+                      "do": {
+                        "highlight": 4
+                      }
+                    }
+                  ]
+                },
+                "question": {
+                  "type": "multiple_choice",
+                  "question": "D7. How many balloons?",
+                  "options": [
+                    "3",
+                    "4",
+                    "5",
+                    "6"
+                  ],
+                  "answer": "4",
+                  "id": "e1_q",
+                  "explanation": "**Shows issue:** E6 (balloons never light before the question) (developer note). D7 passes if: the balloons are above the question and light up one by one while she counts, BEFORE she asks. Then pick 4."
+                }
+              },
+              {
+                "id": "d8",
+                "type": "question",
+                "phase": "practice",
+                "advance": "on_answer",
+                "retry": {
+                  "max": 1,
+                  "hint": "Write down what you saw, then go on.",
+                  "on_exhausted": "continue"
+                },
+                "diagram": {
+                  "kind": "number_line",
+                  "min": 0,
+                  "max": 5,
+                  "step": 1,
+                  "frog": 0,
+                  "alt": "Number line for counting",
+                  "count_along": true
+                },
+                "avatar": {
+                  "text": "Check D8. Count with me. One, two, three.",
+                  "on_ask": "Your turn.",
+                  "on_correct": "Correct.",
+                  "on_wrong": "Not quite."
+                },
+                "question": {
+                  "type": "number_line_place",
+                  "question": "D8. Tap where the frog landed.",
+                  "min": 0,
+                  "max": 5,
+                  "step": 1,
+                  "answer": 3,
+                  "id": "r1_q",
+                  "explanation": "**Shows issue:** E6 and M3 (no frog drawn, no hops) (developer note). D8 passes if: the frog hops 1, 2, 3 while she counts (count_along, no cues), BEFORE the question; then tapping 3 is Correct."
+                }
+              },
+              {
+                "id": "d9",
+                "type": "display",
+                "phase": "teach",
+                "title": "D9: Cues win over count along",
+                "body": "**Shows issue:** M4 (fish stay faded when the total shows). Nothing should light while she counts: that part is right (developer note).\n\n**E3 passes if:** nothing lights on 'One, two, three'; only the total appears, on 'Three fish swim away'.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D9. Let's count the fish. One, two, three. Three fish swim away.",
+                  "cues": [
+                    {
+                      "say": "Three fish swim away",
+                      "do": {
+                        "total": true
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "count_row",
+                  "item": "🐟",
+                  "count": 3,
+                  "alt": "Three fish",
+                  "count_along": true
+                }
+              },
+              {
+                "id": "d10",
+                "type": "question",
+                "phase": "practice",
+                "advance": "on_answer",
+                "retry": {
+                  "max": 1,
+                  "hint": "Write down what you saw, then go on.",
+                  "on_exhausted": "continue"
+                },
+                "avatar": {
+                  "on_ask": "Your turn.",
+                  "on_correct": "Correct.",
+                  "on_wrong": "Not quite."
+                },
+                "question": {
+                  "id": "k7_q",
+                  "type": "formula_test",
+                  "question": "D10. Type 10, tap xⁿ, type 3, then press Check.",
+                  "explanation": "**Shows issue:** B1 (the question shows twice on screen) (developer note). D10 passes if: the xⁿ button looks pressed while it's on; the 3 comes out small and raised (10³); Correct.",
+                  "testCriteria": {
+                    "expectedFormula": "10³",
+                    "accept": [
+                      "10^3",
+                      "10³"
+                    ]
+                  },
+                  "keyboard": [
+                    "square",
+                    "power"
+                  ]
+                }
+              },
+              {
+                "id": "d11",
+                "type": "question",
+                "phase": "practice",
+                "advance": "on_answer",
+                "retry": {
+                  "max": 1,
+                  "hint": "Now type 8 on purpose and press Check again.",
+                  "on_exhausted": "continue"
+                },
+                "avatar": {
+                  "on_ask": "Your turn.",
+                  "on_correct": "Correct.",
+                  "on_wrong": "Not quite."
+                },
+                "question": {
+                  "id": "f2_q",
+                  "type": "formula_test",
+                  "question": "D11. The answer is 5. Type 9 on purpose and press Check.",
+                  "explanation": "**Shows issue:** Part 3 F2 in the main notes (right answer must stay hidden until the last try; not clear in our recording) (developer note). D11 passes if: after this FIRST wrong try it shows 'Your answer: 9' and the hint, but NOT 'Right answer: 5' (you still have a try left). Then type 8 on purpose: now it shows 'Your answer: 8' and 'Right answer: 5'.",
+                  "testCriteria": {
+                    "expectedFormula": "5"
+                  }
+                }
+              },
+              {
+                "id": "d12",
+                "type": "question",
+                "phase": "practice",
+                "advance": "on_answer",
+                "retry": {
+                  "max": 1,
+                  "hint": "7 − 3: count back 3 from 7.",
+                  "on_exhausted": "continue"
+                },
+                "avatar": {
+                  "on_ask": "Your turn.",
+                  "on_correct": "Correct.",
+                  "on_wrong": "Not quite."
+                },
+                "question": {
+                  "id": "s2_q",
+                  "type": "multiple_choice",
+                  "question": "D12. What is 7 − 3?",
+                  "options": [
+                    "4",
+                    "10",
+                    "3",
+                    "5"
+                  ],
+                  "answer": "4",
+                  "explanation": "**Shows issue:** say.hint and say.explanation (not clear in our recording) (developer note). D12 passes if: she asks 'What is seven take away three?' (the spoken version), not 'seven, three'. Pick 10 on purpose: the hint is read as 'Seven take away three. Count back three from seven.' Then pick 4: the explanation is read as 'Seven take away three is four.'"
+                },
+                "say": {
+                  "question": "What is seven take away three?",
+                  "hint": "Seven take away three. Count back three from seven.",
+                  "explanation": "Seven take away three is four."
+                }
+              },
+              {
+                "id": "recap",
+                "type": "recap",
+                "phase": "reflect",
+                "avatar": {
+                  "text": "Write down the codes that failed."
+                },
+                "points": [
+                  "d7",
+                  "d8",
+                  "D9: Cues win over count along",
+                  "d10",
+                  "d11",
+                  "d12"
+                ],
+                "advance": "auto"
+              },
+              {
+                "id": "bridge_next",
+                "type": "bridge",
+                "phase": "reflect",
+                "next": "module_02__lesson_01",
+                "avatar": {
+                  "text": "Next part."
+                },
+                "advance": "manual"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "module_02",
+        "title": "Pictures and Actions",
+        "unlock": null,
+        "lessons": [
+          {
+            "id": "module_02__lesson_01",
+            "title": "3: New Picture Kinds",
+            "goal": "check each new kind starts empty and moves on her words.",
+            "estimated_minutes": 6,
+            "flow": [
+              {
+                "id": "d13",
+                "type": "display",
+                "phase": "teach",
+                "title": "D13: Pattern grows",
+                "body": "**Shows issue:** K1, E2 (chopped speech), E5 (starts finished) (developer note).\n\n**N2 passes if:** 4, then 5, then 6 items on the words; the box goes round exactly the first two.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D13. Red, blue, red, blue. What comes next? Red comes next. Then blue. The part that repeats is red, blue.",
+                  "cues": [
+                    {
+                      "say": "Red comes next",
+                      "do": {
+                        "show": 5
+                      }
+                    },
+                    {
+                      "say": "Then blue.",
+                      "do": {
+                        "show": 6
+                      }
+                    },
+                    {
+                      "say": "The part that repeats",
+                      "do": {
+                        "core": true
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "pattern",
+                  "items": [
+                    "🔴",
+                    "🔵",
+                    "🔴",
+                    "🔵",
+                    "🔴",
+                    "🔵"
+                  ],
+                  "start": 4,
+                  "core": 2,
+                  "alt": "A red and blue pattern"
+                }
+              },
+              {
+                "id": "d14",
+                "type": "display",
+                "phase": "teach",
+                "title": "D14: Coins add up",
+                "body": "**Shows issue:** K2, E2, E3, E5 (developer note).\n\n**N3 passes if:** one coin per phrase; the total reads 25¢, 50¢, 60¢, 65¢; the coins look Canadian.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D14. A quarter is twenty-five cents. Another quarter makes fifty. A dime makes sixty. A nickel makes sixty-five. That is sixty-five cents.",
+                  "cues": [
+                    {
+                      "say": "A quarter is",
+                      "do": {
+                        "add": 1
+                      }
+                    },
+                    {
+                      "say": "Another quarter",
+                      "do": {
+                        "add": 2
+                      }
+                    },
+                    {
+                      "say": "A dime",
+                      "do": {
+                        "add": 3
+                      }
+                    },
+                    {
+                      "say": "A nickel",
+                      "do": {
+                        "add": 4
+                      }
+                    },
+                    {
+                      "say": "That is sixty-five cents",
+                      "do": {
+                        "total": true
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "coins",
+                  "items": [
+                    "25c",
+                    "25c",
+                    "10c",
+                    "5c"
+                  ],
+                  "alt": "Two quarters, a dime and a nickel"
+                }
+              },
+              {
+                "id": "d15",
+                "type": "display",
+                "phase": "teach",
+                "title": "D15: Robot on a grid",
+                "body": "**Shows issue:** K3, E5 (robot starts on the goal, no star) (developer note).\n\n**N4 passes if:** right, right, down, down; the robot ends on the star.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D15. Help the robot reach the star. Right. Right again. Down. Down again. The robot made it.",
+                  "cues": [
+                    {
+                      "say": "Right.",
+                      "do": {
+                        "step": 1
+                      }
+                    },
+                    {
+                      "say": "Right again.",
+                      "do": {
+                        "step": 2
+                      }
+                    },
+                    {
+                      "say": "Down.",
+                      "do": {
+                        "step": 3
+                      }
+                    },
+                    {
+                      "say": "Down again.",
+                      "do": {
+                        "step": 4
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "grid",
+                  "rows": 3,
+                  "cols": 3,
+                  "start": [
+                    0,
+                    0
+                  ],
+                  "path": [
+                    [
+                      0,
+                      1
+                    ],
+                    [
+                      0,
+                      2
+                    ],
+                    [
+                      1,
+                      2
+                    ],
+                    [
+                      2,
+                      2
+                    ]
+                  ],
+                  "goal": [
+                    2,
+                    2
+                  ],
+                  "item": "🤖",
+                  "goal_item": "⭐",
+                  "alt": "A robot on a 3 by 3 grid"
+                }
+              },
+              {
+                "id": "d16",
+                "type": "display",
+                "phase": "teach",
+                "title": "D16: Fair sharing",
+                "body": "**Shows issue:** K4, E5 (plates start full) (developer note).\n\n**N5 passes if:** one cookie per word, round the plates; two on each.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D16. Share six cookies on three plates. One, two, three, four, five, six. Each plate gets two.",
+                  "cues": [
+                    {
+                      "say": "One",
+                      "do": {
+                        "deal": 1
+                      }
+                    },
+                    {
+                      "say": "two",
+                      "do": {
+                        "deal": 2
+                      }
+                    },
+                    {
+                      "say": "three",
+                      "do": {
+                        "deal": 3
+                      }
+                    },
+                    {
+                      "say": "four",
+                      "do": {
+                        "deal": 4
+                      }
+                    },
+                    {
+                      "say": "five",
+                      "do": {
+                        "deal": 5
+                      }
+                    },
+                    {
+                      "say": "six.",
+                      "do": {
+                        "deal": 6
+                      }
+                    },
+                    {
+                      "say": "Each plate gets two",
+                      "do": {
+                        "label": "6 shared by 3 is 2 each"
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "share",
+                  "item": "🍪",
+                  "count": 6,
+                  "plates": 3,
+                  "alt": "Six cookies and three plates"
+                }
+              },
+              {
+                "id": "d17",
+                "type": "display",
+                "phase": "teach",
+                "title": "D17: Pizza parts",
+                "body": "**Shows issue:** K5 (no pizza at the start) (developer note).\n\n**N6 passes if:** lines draw on their words, not at the start; one of four parts shaded.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D17. Cut the pizza in half. Two equal parts. Now cut it again. Four equal parts. One part is one fourth.",
+                  "cues": [
+                    {
+                      "say": "Cut the pizza in half",
+                      "do": {
+                        "split": 2
+                      }
+                    },
+                    {
+                      "say": "Now cut it again",
+                      "do": {
+                        "split": 4
+                      }
+                    },
+                    {
+                      "say": "One part is one fourth",
+                      "do": {
+                        "shade": 1
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "fraction_model",
+                  "shape": "circle",
+                  "parts": 1,
+                  "shaded": 0,
+                  "alt": "A whole circle"
+                }
+              },
+              {
+                "id": "d18",
+                "type": "display",
+                "phase": "teach",
+                "title": "D18: Sides and symmetry",
+                "body": "**Shows issue:** K6 (sides not counted, no fold), L2 (drawn as a diamond) (developer note).\n\n**N7 passes if:** sides light one per word; the fold on its word.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D18. A square has four sides. One, two, three, four. Fold it in half. Both halves match.",
+                  "cues": [
+                    {
+                      "say": "one,",
+                      "do": {
+                        "highlight": 1
+                      }
+                    },
+                    {
+                      "say": "two,",
+                      "do": {
+                        "highlight": 2
+                      }
+                    },
+                    {
+                      "say": "three,",
+                      "do": {
+                        "highlight": 3
+                      }
+                    },
+                    {
+                      "say": "four.",
+                      "do": {
+                        "highlight": 4
+                      }
+                    },
+                    {
+                      "say": "Fold it in half",
+                      "do": {
+                        "fold": true
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "shapes",
+                  "shape": "square",
+                  "symmetry_line": "vertical",
+                  "alt": "A square"
+                }
+              },
+              {
+                "id": "d19",
+                "type": "display",
+                "phase": "teach",
+                "title": "D19: Measuring",
+                "body": "**Shows issue:** K7, E5 (clips there at the start, pencil not to scale) (developer note).\n\n**N8 passes if:** no gaps or overlaps; the fifth clip lines up with the pencil's end.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D19. How long is the pencil? One, two, three, four, five paper clips. The pencil is five paper clips long.",
+                  "cues": [
+                    {
+                      "say": "One,",
+                      "do": {
+                        "add": 1
+                      }
+                    },
+                    {
+                      "say": "two,",
+                      "do": {
+                        "add": 2
+                      }
+                    },
+                    {
+                      "say": "three,",
+                      "do": {
+                        "add": 3
+                      }
+                    },
+                    {
+                      "say": "four,",
+                      "do": {
+                        "add": 4
+                      }
+                    },
+                    {
+                      "say": "five paper clips.",
+                      "do": {
+                        "add": 5
+                      }
+                    },
+                    {
+                      "say": "The pencil is five paper clips long",
+                      "do": {
+                        "total": true
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "measure",
+                  "object": "✏️",
+                  "length": 5,
+                  "unit": "📎",
+                  "alt": "A pencil and paper clips"
+                }
+              },
+              {
+                "id": "d20",
+                "type": "display",
+                "phase": "teach",
+                "title": "D20: Tally marks",
+                "body": "**Shows issue:** K8 and M5 (no cats, all marks there at the start) (developer note).\n\n**N9 passes if:** the tally starts empty; on each word one cat lights and one mark is drawn; it ends with seven cats lit and a bundle of five plus two.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D20. Count the cats with tally marks. One, two, three, four, five, six, seven. Seven cats."
+                },
+                "diagram": {
+                  "kind": "tally",
+                  "count": 7,
+                  "item": "🐱",
+                  "count_along": true,
+                  "alt": "Seven cats and seven tally marks"
+                }
+              },
+              {
+                "id": "d21",
+                "type": "display",
+                "phase": "teach",
+                "title": "D21: Picture graph",
+                "body": "**Shows issue:** K9 (cats row ends on 5: must stay 3) (developer note).\n\n**N10 passes if:** 3 cats on the first sentence, 5 dogs on the second; rows start empty.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D21. Three children like cats. Five children like dogs. More children like dogs.",
+                  "cues": [
+                    {
+                      "say": "Three children like cats",
+                      "do": {
+                        "grow": [
+                          0,
+                          3
+                        ]
+                      }
+                    },
+                    {
+                      "say": "Five children like dogs",
+                      "do": {
+                        "grow": [
+                          1,
+                          5
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "picture_graph",
+                  "rows": [
+                    {
+                      "label": "Cats",
+                      "icon": "🐱",
+                      "value": 3
+                    },
+                    {
+                      "label": "Dogs",
+                      "icon": "🐶",
+                      "value": 5
+                    }
+                  ],
+                  "start_empty": true,
+                  "alt": "A picture graph of cats and dogs"
+                }
+              },
+              {
+                "id": "recap",
+                "type": "recap",
+                "phase": "reflect",
+                "avatar": {
+                  "text": "Write down the codes that failed."
+                },
+                "points": [
+                  "D13: Pattern grows",
+                  "D14: Coins add up",
+                  "D15: Robot on a grid",
+                  "D16: Fair sharing",
+                  "D17: Pizza parts",
+                  "D18: Sides and symmetry",
+                  "D19: Measuring",
+                  "D20: Tally marks"
+                ],
+                "advance": "auto"
+              },
+              {
+                "id": "bridge_next",
+                "type": "bridge",
+                "phase": "reflect",
+                "next": "module_02__lesson_02",
+                "avatar": {
+                  "text": "Next part."
+                },
+                "advance": "manual"
+              }
+            ]
+          },
+          {
+            "id": "module_02__lesson_02",
+            "title": "4: Actions",
+            "goal": "check take away, join, match, big jumps, filling on and grouping.",
+            "estimated_minutes": 6,
+            "flow": [
+              {
+                "id": "d22",
+                "type": "display",
+                "phase": "teach",
+                "title": "D22: Taking away",
+                "body": "**Shows issue:** M5 (remaining apples stay faded) (developer note).\n\n**P1 passes if:** apple 5 drops on 'One falls', apple 4 on 'two fall'; two dashed gaps stay; then '5 − 2 = 3'.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D22. Five apples on the tree. One falls, two fall. Five take away two leaves three.",
+                  "cues": [
+                    {
+                      "say": "One falls",
+                      "do": {
+                        "take_away": 1
+                      }
+                    },
+                    {
+                      "say": "two fall",
+                      "do": {
+                        "take_away": 2
+                      }
+                    },
+                    {
+                      "say": "Five take away two leaves three",
+                      "do": {
+                        "label": "5 − 2 = 3"
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "count_row",
+                  "item": "🍎",
+                  "count": 5,
+                  "alt": "Five apples"
+                }
+              },
+              {
+                "id": "d23",
+                "type": "display",
+                "phase": "teach",
+                "title": "D23: Groups join",
+                "body": "**Shows issue:** F1 (groups don't join) (developer note).\n\n**P2 passes if:** the groups join only on that phrase; apples 4 and 5 light (not 1 to 3); then the label.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D23. Three apples here and two apples there. Push them together. Three, four, five. Three and two make five.",
+                  "cues": [
+                    {
+                      "say": "Push them together",
+                      "do": {
+                        "join": true
+                      }
+                    },
+                    {
+                      "say": "four,",
+                      "do": {
+                        "highlight": 4
+                      }
+                    },
+                    {
+                      "say": "five.",
+                      "do": {
+                        "highlight": 5
+                      }
+                    },
+                    {
+                      "say": "Three and two make five",
+                      "do": {
+                        "label": "3 + 2 = 5"
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "count_row",
+                  "item": "🍎",
+                  "count": 5,
+                  "groups": [
+                    3,
+                    2
+                  ],
+                  "alt": "Three apples and two apples"
+                }
+              },
+              {
+                "id": "d24",
+                "type": "display",
+                "phase": "teach",
+                "title": "D24: More or fewer",
+                "body": "**Shows issue:** M5 (bones row missing) (developer note).\n\n**P3 passes if:** three pairs join on the cue, two dogs glow, then the label.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D24. Five dogs and three bones. Give each dog a bone. Five is two more than three.",
+                  "cues": [
+                    {
+                      "say": "Give each dog a bone",
+                      "do": {
+                        "match": true
+                      }
+                    },
+                    {
+                      "say": "Five is two more than three",
+                      "do": {
+                        "label": "5 is 2 more than 3"
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "count_row",
+                  "item": "🐶",
+                  "count": 5,
+                  "rows": [
+                    {
+                      "item": "🐶",
+                      "count": 5
+                    },
+                    {
+                      "item": "🦴",
+                      "count": 3
+                    }
+                  ],
+                  "alt": "Five dogs and three bones"
+                }
+              },
+              {
+                "id": "d25",
+                "type": "display",
+                "phase": "teach",
+                "title": "D25: Big jumps",
+                "body": "**Shows issue:** M5 (by is ignored: 20 small hops) (developer note).\n\n**P4 passes if:** four big arcs landing on 5, 10, 15 and 20, each on its word.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D25. Skip count with me. Five, ten, fifteen, twenty. Four big jumps.",
+                  "cues": [
+                    {
+                      "say": "Five,",
+                      "do": {
+                        "hop_to": 5,
+                        "by": 5
+                      }
+                    },
+                    {
+                      "say": "ten,",
+                      "do": {
+                        "hop_to": 10,
+                        "by": 5
+                      }
+                    },
+                    {
+                      "say": "fifteen",
+                      "do": {
+                        "hop_to": 15,
+                        "by": 5
+                      }
+                    },
+                    {
+                      "say": "twenty.",
+                      "do": {
+                        "hop_to": 20,
+                        "by": 5
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "number_line",
+                  "min": 0,
+                  "max": 20,
+                  "step": 1,
+                  "frog": 0,
+                  "alt": "Number line from 0 to 20"
+                }
+              },
+              {
+                "id": "d26",
+                "type": "display",
+                "phase": "teach",
+                "title": "D26: Make a full frame",
+                "body": "**Shows issue:** F2 (7 dots missing at the start; jumps 0 to 9) (developer note).\n\n**P6 passes if:** seven at the start; three new counters in a different colour, one per word; the first 'ten' (in 'Let's make ten') fills nothing.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D26. Seven dots are in the frame. Let's make ten. Eight, nine, ten. Seven and three make ten.",
+                  "cues": [
+                    {
+                      "say": "Eight",
+                      "do": {
+                        "fill": 8
+                      }
+                    },
+                    {
+                      "say": "nine",
+                      "do": {
+                        "fill": 9
+                      }
+                    },
+                    {
+                      "say": "ten.",
+                      "do": {
+                        "fill": 10
+                      }
+                    },
+                    {
+                      "say": "Seven and three make ten",
+                      "do": {
+                        "label": "7 + 3 = 10"
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "ten_frame",
+                  "frames": 1,
+                  "filled": 7,
+                  "alt": "A ten frame with 7 dots"
+                }
+              },
+              {
+                "id": "d27",
+                "type": "display",
+                "phase": "teach",
+                "title": "D27: Cubes snap into a rod",
+                "body": "**Shows issue:** F3 (cubes should slide into the rod one by one) (developer note).\n\n**P9 passes if:** one rod and two loose cubes, then the label.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D27. Here are twelve cubes. Watch ten cubes snap together. One ten and two ones make twelve.",
+                  "cues": [
+                    {
+                      "say": "Watch ten cubes snap together",
+                      "do": {
+                        "group": true
+                      }
+                    },
+                    {
+                      "say": "One ten and two ones",
+                      "do": {
+                        "label": "1 ten, 2 ones"
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "base_ten",
+                  "tens": 0,
+                  "ones": 12,
+                  "alt": "Twelve loose cubes"
+                }
+              },
+              {
+                "id": "recap",
+                "type": "recap",
+                "phase": "reflect",
+                "avatar": {
+                  "text": "Write down the codes that failed."
+                },
+                "points": [
+                  "D22: Taking away",
+                  "D23: Groups join",
+                  "D24: More or fewer",
+                  "D25: Big jumps",
+                  "D26: Make a full frame",
+                  "D27: Cubes snap into a rod"
+                ],
+                "advance": "auto"
+              },
+              {
+                "id": "bridge_next",
+                "type": "bridge",
+                "phase": "reflect",
+                "next": "module_03__lesson_01",
+                "avatar": {
+                  "text": "Next part."
+                },
+                "advance": "manual"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "module_03",
+        "title": "Text and Code",
+        "unlock": null,
+        "lessons": [
+          {
+            "id": "module_03__lesson_01",
+            "title": "5: Text and Picture Code",
+            "goal": "check money, nothing folded, the repeating bar and picture-only code.",
+            "estimated_minutes": 6,
+            "flow": [
+              {
+                "id": "d28",
+                "type": "display",
+                "phase": "teach",
+                "title": "D28: Money in her voice",
+                "body": "**Shows issue:** M1 (hidden behind More) and M2 ('$1.50 and $2' shows as '1.50and2') (developer note).\n\n**$1.50 and $2**\n\n**V1 passes if:** she says 'one dollar fifty' (or 'one dollar and fifty cents') and 'two dollars'. Fail if she says 'one point five' or drops 'dollars'.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D28. $1.50 and $2."
+                }
+              },
+              {
+                "id": "d29",
+                "type": "display",
+                "phase": "teach",
+                "title": "D29: Repeating decimal",
+                "body": "**Shows issue:** the repeating bar must be over the 3 (not clear in our recording) (developer note).\n\nOne third as a decimal: $0.\\overline{3}$\n\n**F6 passes if:** the bar is drawn OVER the 3 (not after it), and there's no scroll box or raw text.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check D29. One third is zero point three repeating."
+                }
+              },
+              {
+                "id": "d30",
+                "type": "code_demo",
+                "phase": "teach",
+                "advance": "manual",
+                "code_example": {
+                  "code": "import turtle\nt = turtle.Turtle()\nt.hideturtle()\nt.speed(0)\nt.penup()\nt.goto(-150, 0)\nt.pendown()\nt.forward(300)\nfor n in range(11):\n    t.penup()\n    t.goto(-150 + n * 30, -5)\n    t.pendown()\n    t.goto(-150 + n * 30, 5)\n    t.penup()\n    t.goto(-150 + n * 30, -25)\n    t.write(str(n), align=\"center\")\nt.goto(-60, 0)\nt.dot(14, \"green\")\nturtle.done()\n",
+                  "language": "python",
+                  "description": "Check D30.",
+                  "explanation": "**Shows issue:** M6 (blank for 15 seconds, then tiny) (developer note). D30 passes if: ONLY the drawing shows (a number line 0 to 10 with a dot on 3), fitting the card: no code typing, no editor, no console, no Run button.",
+                  "autoRun": true,
+                  "typingSpeed": 6,
+                  "view": "output_only"
+                }
+              },
+              {
+                "id": "recap",
+                "type": "recap",
+                "phase": "reflect",
+                "avatar": {
+                  "text": "Write down the codes that failed."
+                },
+                "points": [
+                  "D28: Money in her voice",
+                  "D29: Repeating decimal",
+                  "d30"
+                ],
+                "advance": "auto"
+              },
+              {
+                "id": "bridge_next",
+                "type": "bridge",
+                "phase": "reflect",
+                "next": null,
+                "avatar": {
+                  "text": "That is the end of the fix test."
+                },
+                "advance": "manual"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

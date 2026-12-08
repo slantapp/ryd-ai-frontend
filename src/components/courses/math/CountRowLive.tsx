@@ -72,16 +72,32 @@ export function CountRowLive({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [takeAway, count, reducedMotion]);
 
-  const groups =
-    typeof diagram.groups === "number" && typeof diagram.per_group === "number"
-      ? Math.trunc(diagram.groups)
+  const groupSizes = Array.isArray(diagram.groups)
+    ? diagram.groups
+        .map((n) => Math.max(0, Math.trunc(Number(n) || 0)))
+        .filter((n) => n > 0)
+    : typeof diagram.groups === "number" &&
+        typeof diagram.per_group === "number"
+      ? Array.from(
+          { length: Math.max(0, Math.trunc(diagram.groups)) },
+          () => Math.trunc(diagram.per_group as number),
+        )
       : null;
-  const perGroup =
-    groups != null && typeof diagram.per_group === "number"
-      ? Math.trunc(diagram.per_group)
-      : null;
+  const compareRows = Array.isArray(diagram.rows)
+    ? diagram.rows
+        .map((row) => ({
+          item:
+            typeof row?.item === "string" && row.item
+              ? row.item
+              : diagram.item || "🍎",
+          count: Math.max(0, Math.trunc(Number(row?.count) || 0)),
+        }))
+        .filter((row) => row.count > 0)
+    : null;
   const rows =
-    typeof diagram.rows === "number" && typeof diagram.cols === "number"
+    compareRows == null &&
+    typeof diagram.rows === "number" &&
+    typeof diagram.cols === "number"
       ? Math.trunc(diagram.rows)
       : null;
   const cols =
@@ -108,9 +124,13 @@ export function CountRowLive({
       !isLeaving && (showTotal || (highlight != null && n <= highlight));
     // After join, keep the whole row bright until counting starts; then
     // fade not-yet-counted items exactly like a normal count_row.
+    // M5 take-away: remaining items stay full colour when there is no count highlight.
+    // Screens that never count (take-away / match only) keep items full colour.
     const faded =
       !isLeaving &&
       !showTotal &&
+      cueState?.counting !== false &&
+      !(takeAway > 0 && highlight == null) &&
       (joined
         ? highlight != null && n > highlight
         : highlight == null || n > highlight);
@@ -168,7 +188,7 @@ export function CountRowLive({
                 !reducedMotion &&
                   !active &&
                   !isDropping &&
-                  "transition-[transform,opacity,filter] duration-300 ease-out",
+                  "transition-[transform,opacity,filter] duration-500 ease-out",
                 active && !reducedMotion && "animate-count-item-pop",
                 active && reducedMotion && "scale-125",
                 counted && !active && "scale-100",
@@ -192,7 +212,7 @@ export function CountRowLive({
                 className={cn(
                   "pointer-events-none absolute bottom-0 left-1/2 h-14 w-14 -translate-x-1/2 rounded-full sm:h-16 sm:w-16",
                   !reducedMotion &&
-                    "transition-[box-shadow,opacity] duration-300",
+                    "transition-[box-shadow,opacity] duration-500",
                   active &&
                     "shadow-[inset_0_0_0_3px_#f59e0b,0_0_0_4px_rgba(251,191,36,0.35)]",
                   counted &&
@@ -216,7 +236,68 @@ export function CountRowLive({
     );
   };
 
-  // Two-row compare (match): pair lines + glow extras on the longer row.
+  // Two-row compare (match): array rows (dogs/bones) or rows×cols grid.
+  if (compareRows != null && compareRows.length >= 2) {
+    const maxInRow = Math.max(...compareRows.map((r) => r.count));
+    const pairCount = Math.min(...compareRows.map((r) => r.count));
+    return (
+      <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-3 px-3 py-2 sm:py-3">
+        {compareRows.map((row, rowIdx) => (
+          <div
+            key={`crow-${rowIdx}`}
+            className="relative flex w-full flex-wrap items-end justify-center gap-x-3 gap-y-5 pt-9 sm:gap-x-5"
+          >
+            {Array.from({ length: row.count }, (_, i) => {
+              const extra = matched && row.count > pairCount && i >= pairCount;
+              return (
+                <div key={`${rowIdx}-${i}`} className="relative">
+                  {matched &&
+                  rowIdx === 0 &&
+                  i < pairCount &&
+                  (compareRows[1]?.count ?? 0) > i ? (
+                    <span
+                      className="pointer-events-none absolute left-1/2 top-full z-0 h-8 w-0.5 -translate-x-1/2 bg-sky-400/80"
+                      aria-hidden
+                    />
+                  ) : null}
+                  <div
+                    className={cn(
+                      "relative inline-flex h-14 w-14 items-end justify-center text-[2.25rem] leading-none sm:h-16 sm:w-16 sm:text-[2.5rem]",
+                      extra &&
+                        "rounded-xl ring-2 ring-amber-400 ring-offset-2",
+                    )}
+                  >
+                    <span className="relative z-[1] select-none drop-shadow-sm">
+                      {row.item}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+            {/* Pad shorter row so pair lines line up under the longer row. */}
+            {row.count < maxInRow
+              ? Array.from({ length: maxInRow - row.count }, (_, i) => (
+                  <div
+                    key={`pad-${rowIdx}-${i}`}
+                    className="h-14 w-14 sm:h-16 sm:w-16"
+                    aria-hidden
+                  />
+                ))
+              : null}
+          </div>
+        ))}
+        {matched ? (
+          <p className="text-sm font-semibold text-amber-700">
+            Comparing the two rows
+          </p>
+        ) : null}
+        {cueState?.label ? (
+          <p className="text-sm font-semibold text-gray-800">{cueState.label}</p>
+        ) : null}
+      </div>
+    );
+  }
+
   if (rows != null && cols != null && rows >= 2) {
     const rowCounts = Array.from({ length: rows }, () => cols);
     const maxInRow = cols;
@@ -308,10 +389,16 @@ export function CountRowLive({
 
   // Two groups apart → on join, switch to the normal counting shelf so
   // one / two / three… get the same pop + badge animation as S1.
-  if (groups != null && perGroup != null && groups >= 2) {
-    const groupLists = Array.from({ length: groups }, (_, g) =>
-      Array.from({ length: perGroup }, (_, i) => g * perGroup + i + 1),
-    );
+  if (groupSizes != null && groupSizes.length >= 2) {
+    let next = 1;
+    const groupLists = groupSizes.map((size) => {
+      const list = Array.from({ length: size }, () => {
+        const n = next;
+        next += 1;
+        return n;
+      });
+      return list;
+    });
     const flat = groupLists.flat();
 
     if (joined) {
@@ -323,7 +410,8 @@ export function CountRowLive({
         <div
           className={cn(
             "relative flex w-full flex-wrap items-end justify-center gap-x-10 pt-9 sm:gap-x-16",
-            !reducedMotion && "transition-[gap] duration-500 ease-out",
+            !reducedMotion &&
+              "transition-[gap,column-gap] duration-700 ease-out",
           )}
           role="img"
           aria-label={diagram.alt || `A row of ${count} items`}
@@ -333,7 +421,7 @@ export function CountRowLive({
               key={`g-${g}`}
               className={cn(
                 "flex flex-wrap items-end justify-center gap-x-3 gap-y-5 sm:gap-x-5",
-                g < groups - 1 &&
+                g < groupSizes.length - 1 &&
                   "border-r border-dashed border-slate-300 pr-4 sm:pr-8",
               )}
             >

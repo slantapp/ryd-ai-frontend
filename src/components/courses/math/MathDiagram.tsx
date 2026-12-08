@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import {
+  LIVE_SVG_KINDS,
   diagramAlt,
   diagramToDataUrl,
+  diagramToLiveSvg,
   isMathDiagram,
   type MathDiagram as MathDiagramData,
   type MathDiagramBalance,
@@ -34,7 +36,44 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-/** Renders a maths curriculum `diagram` as a safe <img> data-URL. */
+type CueOpts = NonNullable<Parameters<typeof diagramToDataUrl>[1]>;
+
+/** Diagram builder options for a cue state. */
+function cueOpts(
+  cueState: MathDiagramCueState | null | undefined,
+  cueDriven: boolean,
+): CueOpts {
+  return {
+    fill: cueState?.fill ?? null,
+    highlight: cueState?.highlight ?? null,
+    total: cueState?.total ?? false,
+    takeAway: cueState?.takeAway ?? null,
+    time: cueState?.time ?? null,
+    hopTo: cueState?.hopTo ?? null,
+    cueDriven,
+    tip: cueState?.tip ?? null,
+    left: cueState?.left ?? null,
+    right: cueState?.right ?? null,
+    tens: cueState?.tens ?? null,
+    ones: cueState?.ones ?? null,
+    litCells: cueState?.litCells ?? null,
+    litSides: cueState?.litSides ?? null,
+    show: cueState?.show ?? null,
+    core: cueState?.core ?? null,
+    deal: cueState?.deal ?? null,
+    split: cueState?.split ?? null,
+    shade: cueState?.shade ?? null,
+    step: cueState?.step ?? null,
+    tally: cueState?.tally ?? cueState?.fill ?? cueState?.highlight ?? null,
+    grow: cueState?.grow ?? null,
+    rowCounts: cueState?.rowCounts ?? null,
+    fold: cueState?.fold ?? null,
+    joined: cueState?.joined ?? null,
+    matched: cueState?.matched ?? null,
+  };
+}
+
+/** Renders a maths curriculum `diagram` as a safe <img> data-URL (or live inline SVG). */
 export default function MathDiagram({
   diagram,
   className,
@@ -98,7 +137,8 @@ export default function MathDiagram({
     }
     if (diagram.kind === "ten_frame") {
       return diagramToDataUrl(diagram, {
-        fill: cueState?.fill ?? 0,
+        fill: cueState?.fill ?? (cueDriven ? 0 : null),
+        cueDriven,
       });
     }
     if (diagram.kind === "clock") {
@@ -129,33 +169,54 @@ export default function MathDiagram({
       });
     }
 
-    return diagramToDataUrl(diagram, {
-      fill: cueState?.fill ?? null,
-      highlight: cueState?.highlight ?? null,
-      total: cueState?.total ?? false,
-      takeAway: cueState?.takeAway ?? null,
-      time: cueState?.time ?? null,
-      hopTo: cueState?.hopTo ?? null,
-      cueDriven,
-      tip,
-      left: cueState?.left ?? null,
-      right: cueState?.right ?? null,
-      tens: cueState?.tens ?? null,
-      ones: cueState?.ones ?? null,
-      litCells: cueState?.litCells ?? null,
-      show: cueState?.show ?? null,
-      core: cueState?.core ?? null,
-      deal: cueState?.deal ?? null,
-      split: cueState?.split ?? null,
-      shade: cueState?.shade ?? null,
-      step: cueState?.step ?? null,
-      tally: cueState?.tally ?? null,
-      grow: cueState?.grow ?? null,
-      fold: cueState?.fold ?? null,
-      joined: cueState?.joined ?? null,
-      matched: cueState?.matched ?? null,
-    });
+    return diagramToDataUrl(diagram, { ...cueOpts(cueState, cueDriven), tip });
   }, [diagram, cueState, cueDriven, valid, displayTip]);
+
+  /**
+   * Live kinds (ten frame, base ten, File 3 kinds) draw inline so each cue
+   * animates from the previous state to the new one (model step 6).
+   */
+  const lastLiveRef = useRef<{
+    diagram: unknown;
+    cue: MathDiagramCueState | null;
+    /** Final-frame markup (no motion) and what was actually rendered. */
+    plain: string | null;
+    rendered: string | null;
+  } | null>(null);
+  const isLiveKind =
+    valid &&
+    isMathDiagram(diagram) &&
+    (cueDriven || !!cueState) &&
+    LIVE_SVG_KINDS.includes(diagram.kind);
+  const liveSvg = useMemo(() => {
+    if (!isLiveKind || !isMathDiagram(diagram)) return null;
+    const last = lastLiveRef.current;
+    const sameDiagram = !!last && last.diagram === diagram;
+    const plain = diagramToLiveSvg(diagram, cueOpts(cueState, cueDriven));
+    // A cue that changes nothing in this picture (e.g. a label) keeps the
+    // current markup, so a running animation is not cut short (E7).
+    if (sameDiagram && last!.plain === plain && last!.rendered) {
+      return { plain, svg: last!.rendered };
+    }
+    const prev =
+      sameDiagram && last!.cue !== cueState ? cueOpts(last!.cue, cueDriven) : null;
+    return {
+      plain,
+      svg: prev
+        ? diagramToLiveSvg(diagram, cueOpts(cueState, cueDriven), prev)
+        : plain,
+    };
+  }, [isLiveKind, diagram, cueState, cueDriven]);
+  useEffect(() => {
+    lastLiveRef.current = isLiveKind
+      ? {
+          diagram,
+          cue: cueState,
+          plain: liveSvg?.plain ?? null,
+          rendered: liveSvg?.svg ?? null,
+        }
+      : null;
+  }, [isLiveKind, diagram, cueState, liveSvg]);
 
   if (!valid || !isMathDiagram(diagram)) return null;
 
@@ -232,6 +293,23 @@ export default function MathDiagram({
             diagram={diagram as MathDiagramBalance}
             cueState={cueState}
             reducedMotion={reduced}
+          />
+        </div>
+        {caption}
+      </figure>
+    );
+  }
+
+  if (liveSvg?.svg) {
+    return (
+      <figure className={cn("min-w-0", className)}>
+        <div className="math-diagram-live relative overflow-visible rounded-lg border border-primary/10 bg-white p-1">
+          <div
+            role="img"
+            aria-label={diagramAlt(diagram)}
+            className="mx-auto w-full [&>svg]:mx-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-h-[min(50vh,18rem)] [&>svg]:w-full sm:[&>svg]:max-h-[min(50vh,20rem)]"
+            // Markup comes only from our builders (authored text is escaped).
+            dangerouslySetInnerHTML={{ __html: liveSvg.svg }}
           />
         </div>
         {caption}

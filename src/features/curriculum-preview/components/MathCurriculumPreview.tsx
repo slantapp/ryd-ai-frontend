@@ -710,7 +710,7 @@ export function MathCurriculumPreview({
                       {currentLesson.title}
                     </h2>
                     <div className="mt-4">
-                      <RichBody text={currentLesson.body} />
+                      <RichBody text={currentLesson.body} stripStaffNotes />
                     </div>
                     {currentLesson.avatar_script &&
                       currentLesson.avatar_script !== currentLesson.body && (

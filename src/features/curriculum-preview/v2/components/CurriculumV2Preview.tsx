@@ -79,6 +79,7 @@ export function CurriculumV2Preview({
     skipSpeaking,
     currentSubtitle,
     spokenProgress,
+    spokenWordIndex,
     isInstructorWaiting,
     showMobileAudioUnlock,
     unlockMobileAudio,
@@ -375,6 +376,7 @@ export function CurriculumV2Preview({
               onSkip={skipSpeaking}
               currentSubtitle={currentSubtitle}
               spokenProgress={spokenProgress}
+              spokenWordIndex={spokenWordIndex}
               avatarSlot={renderAvatar("h-full w-full", false)}
               onLessonComplete={handleLessonComplete}
               onNextLesson={handleNextLesson}

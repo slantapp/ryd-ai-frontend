@@ -1,7 +1,7 @@
 import { useRef, useState, useCallback, useEffect, useMemo } from "react";
 import { useParams, useLocation } from "react-router-dom";
 import Split from "react-split";
-import NarratorAvatar, { type NarratorAvatarRef } from "@thattobi/narrator-avatar";
+import NarratorAvatar, { type NarratorAvatarRef } from "@thattobii/narrator-avatar";
 import {
   Volume2,
   Mic,

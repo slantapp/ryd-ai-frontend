@@ -6,7 +6,7 @@ import {
   lintCurriculumCodeTests,
   partitionCodeContractIssues,
 } from "@/utils/curriculumCodeContract";
-import { validateCuesInSpokenOrder } from "@/utils/mathCues";
+import { cueSyncWarnings, validateCuesInSpokenOrder } from "@/utils/mathCues";
 import { resolveCountRowCount } from "@/utils/mathDiagram";
 
 const BEAT_TYPES = new Set([
@@ -799,6 +799,12 @@ export function validateCurriculumV2(data: unknown): {
     });
   });
 
+  // Maths only: cues that start mid-phrase can't land on a measured pause.
+  const category = String(curriculumData.category ?? "").trim().toLowerCase();
+  if (category === "mathematics" || category === "math") {
+    warnings.push(...mathCueSyncWarnings(curriculumData));
+  }
+
   // View Answer / grading contract — errors block publish; warnings guide authors.
   const contract = partitionCodeContractIssues(lintCurriculumCodeTests(data));
   errors.push(...contract.errors);
@@ -809,6 +815,38 @@ export function validateCurriculumV2(data: unknown): {
     errors,
     ...(warnings.length ? { warnings } : {}),
   };
+}
+
+/** Non-blocking sync guidance for every maths beat with authored cues. */
+function mathCueSyncWarnings(curriculumData: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  const modules = Array.isArray(curriculumData.modules) ? curriculumData.modules : [];
+  modules.forEach((mod, mi) => {
+    const lessons = Array.isArray((mod as Record<string, unknown>)?.lessons)
+      ? ((mod as Record<string, unknown>).lessons as unknown[])
+      : [];
+    lessons.forEach((lesson, li) => {
+      const flow = Array.isArray((lesson as Record<string, unknown>)?.flow)
+        ? ((lesson as Record<string, unknown>).flow as unknown[])
+        : [];
+      flow.forEach((beat, bi) => {
+        const avatar = (beat as Record<string, unknown>)?.avatar as
+          | Record<string, unknown>
+          | undefined;
+        if (typeof avatar?.text !== "string" || !Array.isArray(avatar.cues)) return;
+        const cues = (avatar.cues as unknown[]).filter(
+          (c): c is { say: string; do: Record<string, unknown> } =>
+            !!c &&
+            typeof (c as { say?: unknown }).say === "string" &&
+            typeof (c as { do?: unknown }).do === "object",
+        );
+        for (const msg of cueSyncWarnings(avatar.text, cues)) {
+          out.push(`Module ${mi + 1}, Lesson ${li + 1}, Beat ${bi + 1}: ${msg}`);
+        }
+      });
+    });
+  });
+  return out;
 }
 
 /** One turtle check names one thing the drawing must do. */

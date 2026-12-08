@@ -1,6 +1,24 @@
 import { toSpeech } from "@/utils/mathSpeech";
 
 /**
+ * Remove staff-only QA notes that sometimes land in maths test curricula
+ * (`**Shows issue:**…`, `(developer note)`, `…passes if:`). Maths courses only:
+ * callers must not run this on coding courses, where "passes if:" can be real
+ * lesson text.
+ */
+export function stripStaffDeveloperNotes(raw: string): string {
+  if (!raw) return "";
+  return raw
+    .replace(/\*\*Shows issue:\*\*[^\n]*/gi, "")
+    .replace(/\([^)\n]*developer note[^)\n]*\)\.?/gi, "")
+    .replace(/\*\*[^*\n]*passes if:\*\*[^\n]*/gi, "")
+    .replace(/^[^\n]*\bpasses if:\s*[^\n]*/gim, "")
+    .replace(/\*\*Soft leftover[^*\n]*\*\*[^\n]*/gi, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/**
  * Strip light markdown so TTS reads learning text naturally.
  * When `maths` is true, currency like `$1.50` is protected so it is not
  * mistaken for a `$…$` math island (which caused "one point five" for $1.50).
@@ -9,7 +27,7 @@ export function stripMarkdownForSpeech(
   raw: string,
   maths = false,
 ): string {
-  let s = raw;
+  let s = maths ? stripStaffDeveloperNotes(raw) : raw;
 
   const moneyHold: string[] = [];
   if (maths) {

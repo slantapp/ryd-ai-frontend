@@ -78,7 +78,11 @@ import {
   resolveExhaustedWrongTeachingLines,
   resolveQuestionRetry,
 } from "../studentFlow";
-import { prepareSpeechText, stripMarkdownForSpeech } from "../speechText";
+import {
+  prepareSpeechText,
+  stripMarkdownForSpeech,
+  stripStaffDeveloperNotes,
+} from "../speechText";
 import {
   normalizeSpeechPart,
   withShow,
@@ -87,9 +91,10 @@ import {
 import {
   applyCueAction,
   buildCountAlongCues,
+  cueIndicesDueByWordIndex,
   cueIndicesDueInSpoken,
+  mapCuesToWordStartIndices,
   initialCueState,
-  planCuedSpeech,
   type MathAvatarCue,
   type MathDiagramCueState,
 } from "@/utils/mathCues";
@@ -132,7 +137,13 @@ import {
 } from "./beats/ContentBeats";
 import { BridgeBeatView } from "./beats/BridgeBeatView";
 
-type SpeakFn = (text: string, options?: { show?: AvatarShowReplacement[] }) => void;
+type SpeakFn = (
+  text: string,
+  options?: {
+    show?: AvatarShowReplacement[];
+    anchorWords?: number[];
+  },
+) => void;
 type AfterSpeechFn = (fn: () => void) => void;
 
 interface LessonPlayerProps {
@@ -156,9 +167,14 @@ interface LessonPlayerProps {
   currentSubtitle?: string;
   /**
    * Raw spoken-so-far from the avatar subtitle stream (before show swaps).
-   * Maths diagram cues fire from this — same timing as `avatar.show`.
+   * Fallback for maths diagram cues when word-index sync is unavailable.
    */
   spokenProgress?: string;
+  /**
+   * Latest global word index from avatar `onWord` (−1 = none).
+   * Preferred clock for maths diagram cues.
+   */
+  spokenWordIndex?: number;
   avatarSlot?: ReactNode;
   onLessonComplete: (lessonId: string) => void;
   onNextLesson: (preferredNextId?: string | null) => void;
@@ -218,6 +234,7 @@ export function LessonPlayer({
   onSkip,
   currentSubtitle,
   spokenProgress = "",
+  spokenWordIndex = -1,
   avatarSlot,
   onLessonComplete,
   onNextLesson,
@@ -280,6 +297,8 @@ export function LessonPlayer({
   const diagramCueBaseRef = useRef<Record<string, unknown>>({});
   /** Only match cues while the avatar cue-line is speaking (not title/body lead-ins). */
   const diagramCuesListeningRef = useRef(false);
+  /** Word-start indices for the active cue line (from mapCuesToWordStartIndices). */
+  const diagramCueWordEndsRef = useRef<number[] | null>(null);
   /** Mid-utterance cue timers (counting phrases spoken as one TTS call). */
   const diagramCueTimersRef = useRef<number[]>([]);
 
@@ -366,6 +385,7 @@ export function LessonPlayer({
     diagramCueFiredRef.current = new Set();
     diagramCueBaseRef.current = {};
     diagramCuesListeningRef.current = false;
+    diagramCueWordEndsRef.current = null;
     clearDiagramCueTimers();
     typed.reset();
   }, [clearDiagramCueTimers, typed]);
@@ -381,6 +401,7 @@ export function LessonPlayer({
       diagramCueFiredRef.current = new Set();
       diagramCueBaseRef.current = diagram ?? {};
       diagramCuesListeningRef.current = false;
+      diagramCueWordEndsRef.current = null;
       if (cues.length > 0) {
         setDiagramCueState(initialCueState(diagram ?? {}, cues));
       } else {
@@ -393,6 +414,7 @@ export function LessonPlayer({
   const applyRemainingDiagramCues = useCallback(() => {
     clearDiagramCueTimers();
     diagramCuesListeningRef.current = false;
+    diagramCueWordEndsRef.current = null;
     const cues = diagramCuesRef.current;
     if (!cues.length) return;
     let hasUnfired = false;
@@ -427,12 +449,27 @@ export function LessonPlayer({
     );
   }, []);
 
-  // Fallback: when not using piece-start mode, fire cues as spoken-so-far grows.
-  // T5: while paused, freeze picture cues so they don't race ahead of voice.
+  // Prefer avatar onWord (audio-clock word starts). Caption spoken-progress
+  // is only a fallback when onWord never arrives — captions can lead the voice.
+  // T5: while paused, freeze so pictures don't race ahead.
   useEffect(() => {
     if (!isMathsCourse || !diagramCuesListeningRef.current || isPaused) return;
     const cues = diagramCuesRef.current;
-    if (!cues.length || !spokenProgress.trim()) return;
+    if (!cues.length) return;
+
+    const wordStarts = diagramCueWordEndsRef.current;
+    if (wordStarts?.length && spokenWordIndex >= 0) {
+      const due = cueIndicesDueByWordIndex(
+        spokenWordIndex,
+        wordStarts,
+        diagramCueFiredRef.current,
+      );
+      if (!due.length) return;
+      for (const i of due) fireDiagramCue(i);
+      return;
+    }
+
+    if (!spokenProgress.trim()) return;
     const due = cueIndicesDueInSpoken(
       spokenProgress,
       cues,
@@ -440,7 +477,13 @@ export function LessonPlayer({
     );
     if (!due.length) return;
     for (const i of due) fireDiagramCue(i);
-  }, [spokenProgress, isMathsCourse, fireDiagramCue, isPaused]);
+  }, [
+    spokenWordIndex,
+    spokenProgress,
+    isMathsCourse,
+    fireDiagramCue,
+    isPaused,
+  ]);
 
   const markBeatDone = useCallback((id: string) => {
     setCompletedBeatIds((prev) => {
@@ -525,6 +568,7 @@ export function LessonPlayer({
       then?: () => void,
       show?: AvatarShowReplacement[],
       gesture?: AvatarGesture | null,
+      anchorWords?: number[],
     ) => {
       const trimmed = text?.trim();
       if (!trimmed) {
@@ -536,6 +580,7 @@ export function LessonPlayer({
       speak(trimmed, {
         ...(show?.length ? { show } : {}),
         ...(normalized ? { gesture: normalized } : {}),
+        ...(anchorWords?.length ? { anchorWords } : {}),
       });
     },
     [scheduleAfterSpeech, speak],
@@ -572,9 +617,8 @@ export function LessonPlayer({
   );
 
   /**
-   * Speak avatar text smoothly (counting words stay one phrase).
-   * Picture cues follow the avatar's spoken-progress stream so highlights
-   * land with the word she is saying.
+   * Speak the full avatar line once. Picture cues follow avatar onWord
+   * (globalWordIndex); caption spoken-progress remains a fallback.
    */
   const speakAvatarWithCues = useCallback(
     (
@@ -594,27 +638,32 @@ export function LessonPlayer({
         return;
       }
 
-      const plan = planCuedSpeech(text, cues);
       clearDiagramCueTimers();
-      // Drive highlights from live spoken progress (same clock as her voice stream).
+      const prepared = prepareSpeechText(text, isMathsCourse);
+      // Match each cue in the same spoken form she says ("$2" → "two dollars").
+      diagramCueWordEndsRef.current = mapCuesToWordStartIndices(
+        prepared,
+        cues.map((cue) => ({
+          ...cue,
+          say: prepareSpeechText(cue.say, isMathsCourse) || cue.say,
+        })),
+      );
       diagramCuesListeningRef.current = true;
+      // Each cue word starts a separately voiced piece, so it lands exactly.
+      const anchorWords = diagramCueWordEndsRef.current.filter((i) => i > 0);
 
-      const run = (index: number) => {
-        if (index >= plan.length) {
+      speakThen(
+        prepared,
+        () => {
           diagramCuesListeningRef.current = false;
+          diagramCueWordEndsRef.current = null;
           applyRemainingDiagramCues();
           then();
-          return;
-        }
-        const utterance = plan[index]!;
-        const prepared = prepareSpeechText(utterance.text, isMathsCourse);
-        if (index === 0) {
-          speakThen(prepared, () => run(index + 1), show, gesture);
-        } else {
-          speakThen(prepared, () => run(index + 1));
-        }
-      };
-      run(0);
+        },
+        show,
+        gesture,
+        anchorWords,
+      );
     },
     [
       applyRemainingDiagramCues,
@@ -995,6 +1044,19 @@ export function LessonPlayer({
     }
     setExtraFiles(example.files ?? {});
     setActiveFile("main");
+    // M6: draw immediately — don't leave a blank board while she talks.
+    if (pictureOnly) {
+      setResults([]);
+      setPreviewRefreshKey((key) => key + 1);
+      if (isWeb) {
+        setWebStdin(stdinForRun(example) ?? "");
+      } else {
+        void showExampleResult(example).then((token) => {
+          if (token !== exampleRunRef.current) return;
+          setResults([]);
+        });
+      }
+    }
 
     const explainAndFinish = () => {
       speakSequence(
@@ -1039,7 +1101,7 @@ export function LessonPlayer({
       ],
       () => {
         if (pictureOnly) {
-          runPicture();
+          explainAndFinish();
           return;
         }
         typed.type(example.code, example.typingSpeed ?? 40, () => {
@@ -1411,7 +1473,9 @@ export function LessonPlayer({
         }
         // Keep the child's typed formula visible — never overwrite the input
         // with the expected answer (item 13). Feedback shows both side by side.
-        const teachingLines = resolveExhaustedWrongTeachingLines(q);
+        const teachingLines = resolveExhaustedWrongTeachingLines(q, {
+          maths: isMathsCourse,
+        });
         const reveal = [
           ...teachingLines,
           review ? ANSWER_REVIEW_SPEECH : stored.spoken,
@@ -1604,11 +1668,17 @@ export function LessonPlayer({
       (beat.type === "question" && beat.question.type === "code_test") ||
       pauseReviewingCode);
 
+  // B2: formula_test always gets the answer workspace. Only demos / questions
+  // that author a formula_example show the worked board (empty board stays hidden).
   const showFormulaPanel =
     !!beat &&
     (beat.type === "formula_demo" ||
       (beat.type === "question" && beat.question.type === "formula_test") ||
-      pauseReviewingFormula);
+      (pauseReviewingFormula &&
+        ((previousBeat?.type === "formula_demo" &&
+          !!previousBeat.formula_example) ||
+          (previousBeat?.type === "question" &&
+            !!previousBeat.question.formula_example))));
 
   const activeCodeExample =
     beat?.type === "code_demo"
@@ -2075,7 +2145,14 @@ export function LessonPlayer({
           : "Listen to your instructor, then continue when you're ready.";
 
   const taskText = (() => {
-    if (beat?.type === "question") return beat.question.question;
+    // B1: maths questions already show the prompt on the board — use her
+    // caption here instead of duplicating the question text.
+    if (beat?.type === "question") {
+      if (isMathsCourse) {
+        return currentSubtitle?.trim() || null;
+      }
+      return beat.question.question;
+    }
     if (beat?.type === "code_demo") {
       return "Watch the example, then you'll try it yourself.";
     }
@@ -2419,6 +2496,7 @@ export function LessonPlayer({
                 {beat?.type === "display" && (
                   <DisplayBeatView
                     beat={beat as DisplayBeat}
+                    maths={isMathsCourse}
                     cueState={diagramCueState}
                     cueDriven={
                       isMathsCourse &&
@@ -2426,7 +2504,6 @@ export function LessonPlayer({
                         !!(beat.diagram as { count_along?: boolean } | undefined)
                           ?.count_along)
                     }
-                    compactBody={isMathsCourse}
                   />
                 )}
                 {beat?.type === "media" && (
@@ -2469,6 +2546,8 @@ export function LessonPlayer({
                     retryMax={questionRetry?.max ?? 0}
                     retryHint={questionRetry?.hint}
                     onSubmitNumberLine={handleSubmitNumberLine}
+                    maths={isMathsCourse}
+                    diagramCueState={diagramCueState}
                   />
                 )}
               </>
@@ -2581,6 +2660,7 @@ export function LessonPlayer({
           {beat?.type === "display" && (
             <DisplayBeatView
               beat={beat as DisplayBeat}
+              maths={isMathsCourse}
               cueState={diagramCueState}
               cueDriven={
                 isMathsCourse &&
@@ -2588,7 +2668,6 @@ export function LessonPlayer({
                   !!(beat.diagram as { count_along?: boolean } | undefined)
                     ?.count_along)
               }
-              compactBody={isMathsCourse}
             />
           )}
           {beat?.type === "media" && (
@@ -2631,6 +2710,8 @@ export function LessonPlayer({
               retryMax={questionRetry?.max ?? 0}
               retryHint={questionRetry?.hint}
               onSubmitNumberLine={handleSubmitNumberLine}
+              maths={isMathsCourse}
+              diagramCueState={diagramCueState}
             />
           )}
         </>
@@ -3224,6 +3305,8 @@ function QuestionPanel({
   retryMax,
   retryHint,
   onSubmitNumberLine,
+  maths = false,
+  diagramCueState = null,
 }: {
   beat: QuestionBeat;
   selectedAnswer: string | boolean | null;
@@ -3236,6 +3319,10 @@ function QuestionPanel({
   retryMax: number;
   retryHint?: string;
   onSubmitNumberLine?: (value: number) => void;
+  /** Maths course: staff QA notes are hidden from explanations. */
+  maths?: boolean;
+  /** Live cue state for the question's picture (maths synced pictures). */
+  diagramCueState?: MathDiagramCueState | null;
 }) {
   const q = beat.question;
   const triesLeft = Math.max(0, retryMax - wrongAttempts);
@@ -3277,8 +3364,30 @@ function QuestionPanel({
 
       {(beat.diagram || q.diagram) && (
         <div className="mb-3 space-y-2">
-          {beat.diagram ? <MathDiagram diagram={beat.diagram} /> : null}
-          {q.diagram ? <MathDiagram diagram={q.diagram} /> : null}
+          {/* E6/M3: the question's picture follows her counting before she asks. */}
+          {beat.diagram ? (
+            <MathDiagram
+              diagram={beat.diagram}
+              cueState={diagramCueState}
+              cueDriven={
+                maths &&
+                (!!beat.avatar?.cues?.length ||
+                  !!(beat.diagram as { count_along?: boolean }).count_along)
+              }
+            />
+          ) : null}
+          {q.diagram ? (
+            <MathDiagram
+              diagram={q.diagram}
+              cueState={beat.diagram ? null : diagramCueState}
+              cueDriven={
+                !beat.diagram &&
+                maths &&
+                (!!beat.avatar?.cues?.length ||
+                  !!(q.diagram as { count_along?: boolean }).count_along)
+              }
+            />
+          ) : null}
         </div>
       )}
 
@@ -3291,9 +3400,13 @@ function QuestionPanel({
             max: Number(q.max ?? 10),
             step: q.step,
             answer: Number(q.answer),
-            explanation: q.explanation,
+            explanation:
+              maths && q.explanation
+                ? stripStaffDeveloperNotes(q.explanation)
+                : q.explanation,
           }}
-          disabled={isSubmitted}
+          // E6: taps open only after she has counted and asked.
+          disabled={isSubmitted || isSpeaking}
           isSubmitted={isSubmitted}
           isCorrect={numberLineCorrect}
           isSpeaking={isSpeaking}
@@ -3368,7 +3481,11 @@ function QuestionPanel({
                 {selectedAnswer === q.answer ? "Correct!" : "Here's the idea"}
               </p>
               <p className="mt-1 text-sm leading-relaxed text-gray-700">
-                <MathText mode="marked">{q.explanation}</MathText>
+                <MathText mode="marked">
+                  {maths
+                    ? stripStaffDeveloperNotes(q.explanation)
+                    : q.explanation}
+                </MathText>
               </p>
             </div>
           ) : null}

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import MathText from "@/components/courses/math/MathText";
+import { stripStaffDeveloperNotes } from "../speechText";
 
 /**
  * Display-beat body renderer for maths/coding lessons.
@@ -9,12 +10,17 @@ import MathText from "@/components/courses/math/MathText";
 export function RichBody({
   text,
   highlightRow = null,
+  stripStaffNotes = false,
 }: {
   text: string;
   /** 1-based body row to highlight (maths table_row cues). */
   highlightRow?: number | null;
+  /** Maths courses only: hide staff QA notes from test curricula. */
+  stripStaffNotes?: boolean;
 }) {
-  const normalized = text.replace(/\r\n/g, "\n");
+  const normalized = (
+    stripStaffNotes ? stripStaffDeveloperNotes(text) : text
+  ).replace(/\r\n/g, "\n");
   const blocks = splitBlocks(normalized);
 
   return (

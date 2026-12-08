@@ -2,7 +2,9 @@
 
 import {
   FILE3_KINDS,
+  buildFile3Svg,
   file3ToDataUrl,
+  motionAttr,
   type File3CueOpts,
 } from "./mathDiagramKinds";
 
@@ -258,12 +260,25 @@ function escapeXml(s: string): string {
 /** Ten frame(s) with filled counters (Part 3 / mockup 2). */
 export function buildTenFrameSvg(
   d: MathDiagramTenFrame,
-  opts?: { fillOverride?: number | null },
+  opts?: {
+    fillOverride?: number | null;
+    /** Previous fill: counters above it pop in (live diagrams). */
+    prevFill?: number | null;
+    /**
+     * F2: counters already in the frame before she counts on. Counters above
+     * this are drawn in a second colour so the new ones show.
+     */
+    startFilled?: number | null;
+  },
 ): string {
   const frames = d.frames === 2 ? 2 : 1;
   const filled =
     opts?.fillOverride != null ? Math.max(0, opts.fillOverride) : Number(d.filled) || 0;
   const color = d.color || "#dc2626";
+  const addedColor = "#2563eb";
+  const startFilled =
+    opts?.startFilled != null && opts.startFilled > 0 ? opts.startFilled : null;
+  const prevFill = opts?.prevFill;
   const cell = 36;
   const gap = 6;
   const pad = 12;
@@ -289,7 +304,13 @@ export function buildTenFrameSvg(
         `<rect x="${cx - cell / 2}" y="${cy - cell / 2}" width="${cell}" height="${cell}" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>`,
       );
       if (idx < filled) {
-        cells.push(`<circle cx="${cx}" cy="${cy}" r="${cell / 2 - 6}" fill="${color}"/>`);
+        const fill = startFilled != null && idx >= startFilled ? addedColor : color;
+        const isNew = prevFill != null && idx >= prevFill;
+        cells.push(
+          `<circle cx="${cx}" cy="${cy}" r="${cell / 2 - 6}" fill="${fill}"${
+            isNew ? motionAttr("mdm-pop", { delay: `${(idx - prevFill) * 120}ms` }) : ""
+          }/>`,
+        );
       }
     }
   }
@@ -530,29 +551,91 @@ export function buildBalanceSvg(
 export function buildBaseTenSvg(
   d: MathDiagramBaseTen,
   opts?: { tens?: number | null; ones?: number | null },
+  /** Previous state: on a group, ten loose cubes slide into the rod one by one (F3). */
+  prev?: { tens?: number | null; ones?: number | null } | null,
 ): string {
-  const tens = Math.max(0, Math.min(9, Number(opts?.tens ?? d.tens ?? 0)));
-  const ones = Math.max(0, Math.min(20, Number(opts?.ones ?? d.ones ?? 0)));
+  const clampTens = (v: unknown) => Math.max(0, Math.min(9, Math.trunc(Number(v ?? 0) || 0)));
+  const clampOnes = (v: unknown) => Math.max(0, Math.min(20, Math.trunc(Number(v ?? 0) || 0)));
+  const tens = clampTens(opts?.tens ?? d.tens);
+  const ones = clampOnes(opts?.ones ?? d.ones);
   const cube = 16;
+  const rodGap = 10;
+  const top = 16;
+  // Reserve rod space for every ten this screen can make, so nothing shifts.
+  const rodSlots = Math.min(
+    9,
+    Math.max(
+      tens,
+      clampTens(d.tens) + Math.floor(clampOnes(d.ones) / 10),
+      prev ? clampTens(prev.tens) : 0,
+    ),
+  );
+  const rodX = (t: number) => 12 + t * (cube + rodGap);
+  const onesX = 12 + rodSlots * (cube + rodGap) + 8;
+  const loose = (o: number) => ({
+    x: onesX + (o % 5) * (cube + 4),
+    y: top + Math.floor(o / 5) * (cube + 4),
+  });
+
+  const prevTens = prev ? clampTens(prev.tens ?? d.tens) : tens;
+  const prevOnes = prev ? clampOnes(prev.ones ?? d.ones) : ones;
+  const newRods = prev && tens > prevTens && prevOnes - ones === (tens - prevTens) * 10
+    ? tens - prevTens
+    : 0;
+  const STAGGER = 100;
+  const SLIDE = 350;
+  const rodsDoneMs = newRods > 0 ? (newRods * 10 - 1) * STAGGER + SLIDE : 0;
+
   const parts: string[] = [];
-  let x = 12;
   for (let t = 0; t < tens; t++) {
+    const isNewRod = newRods > 0 && t >= prevTens;
     for (let i = 0; i < 10; i++) {
+      const x = rodX(t);
+      const y = top + i * cube;
+      let motion = "";
+      if (isNewRod) {
+        const n = (t - prevTens) * 10 + i;
+        const from = loose(n);
+        motion = motionAttr("mdm-slide", {
+          dx: `${from.x - x}px`,
+          dy: `${from.y - y}px`,
+          dur: `${SLIDE}ms`,
+          delay: `${n * STAGGER}ms`,
+          "from-opacity": 1,
+        });
+      }
       parts.push(
-        `<rect x="${x}" y="${16 + i * cube}" width="${cube}" height="${cube}" fill="#ea580c" stroke="#9a3412" stroke-width="1"/>`,
+        `<rect x="${x}" y="${y}" width="${cube}" height="${cube}" fill="#ea580c" stroke="#9a3412" stroke-width="1"${motion}/>`,
       );
     }
-    x += cube + 10;
+    if (isNewRod) {
+      // Rod outline appears as the cubes arrive, then flashes once: "one ten".
+      parts.push(
+        `<rect x="${rodX(t) - 3}" y="${top - 3}" width="${cube + 6}" height="${cube * 10 + 6}" rx="4" fill="none" stroke="#f59e0b" stroke-width="3"${motionAttr("mdm-flash", { delay: `${rodsDoneMs}ms` })}/>`,
+      );
+    }
   }
-  x += 8;
   for (let o = 0; o < ones; o++) {
-    const col = o % 5;
-    const row = Math.floor(o / 5);
+    const { x, y } = loose(o);
+    let motion = "";
+    if (newRods > 0) {
+      const from = loose(o + newRods * 10);
+      if (from.x !== x || from.y !== y) {
+        motion = motionAttr("mdm-slide", {
+          dx: `${from.x - x}px`,
+          dy: `${from.y - y}px`,
+          dur: "400ms",
+          delay: `${rodsDoneMs + 300}ms`,
+          "from-opacity": 1,
+        });
+      }
+    }
     parts.push(
-      `<rect x="${x + col * (cube + 4)}" y="${16 + row * (cube + 4)}" width="${cube}" height="${cube}" rx="2" fill="#fbbf24" stroke="#b45309" stroke-width="1.5"/>`,
+      `<rect x="${x}" y="${y}" width="${cube}" height="${cube}" rx="2" fill="#fbbf24" stroke="#b45309" stroke-width="1.5"${motion}/>`,
     );
   }
-  const width = Math.max(180, x + Math.min(ones, 5) * (cube + 4) + 24);
+  const maxOnes = Math.max(ones, prevOnes, clampOnes(d.ones));
+  const width = Math.max(180, onesX + Math.min(Math.max(maxOnes, 1), 5) * (cube + 4) + 24);
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 190" role="img">` +
     parts.join("") +
@@ -703,6 +786,76 @@ export function diagramToDataUrl(
     "svg" in diagram && typeof diagram.svg === "string" ? diagram.svg : null;
   if (fallbackSvg?.trim()) {
     return svgToDataUrl(fallbackSvg);
+  }
+  return null;
+}
+
+/** Kinds drawn as inline, animated SVG when a screen's cues drive them. */
+export const LIVE_SVG_KINDS: readonly string[] = [
+  "ten_frame",
+  "base_ten",
+  ...FILE3_KINDS,
+];
+
+type LiveCue = Parameters<typeof diagramToDataUrl>[1];
+
+function file3OptsFromCue(cue: NonNullable<LiveCue>): File3CueOpts {
+  return {
+    fill: cue.fill,
+    highlight: cue.highlight,
+    total: cue.total,
+    litCells: cue.litCells,
+    litSides: cue.litSides,
+    show: cue.show,
+    core: cue.core,
+    deal: cue.deal,
+    split: cue.split,
+    shade: cue.shade,
+    step: cue.step,
+    tally: cue.tally ?? cue.fill ?? cue.highlight,
+    grow: cue.grow,
+    rowCounts: cue.rowCounts,
+    fold: cue.fold,
+    cueDriven: cue.cueDriven === true,
+  };
+}
+
+/**
+ * SVG markup for a cue-driven diagram, animating what changed since `prev`
+ * (model step 6: render(state) + animate(from, to)). Only our own builders
+ * produce this markup — every authored string goes through escapeXml — so it
+ * is safe to inline. Returns null for kinds that are not drawn live.
+ */
+export function diagramToLiveSvg(
+  diagram: MathDiagram,
+  cue: NonNullable<LiveCue>,
+  prev?: LiveCue | null,
+): string | null {
+  if (diagram.kind === "ten_frame") {
+    const d = diagram as MathDiagramTenFrame;
+    const authored = Math.trunc(Number(d.filled) || 0);
+    return buildTenFrameSvg(d, {
+      fillOverride: cue.fill ?? (cue.cueDriven ? 0 : null),
+      prevFill: prev ? (prev.fill ?? 0) : null,
+      // F2: without count_along, `filled` dots are there before she counts on.
+      startFilled:
+        cue.cueDriven && d.count_along !== true && authored > 0 ? authored : null,
+    });
+  }
+  if (diagram.kind === "base_ten") {
+    return buildBaseTenSvg(
+      diagram as MathDiagramBaseTen,
+      { tens: cue.tens, ones: cue.ones },
+      prev ? { tens: prev.tens, ones: prev.ones } : null,
+    );
+  }
+  if ((FILE3_KINDS as readonly string[]).includes(diagram.kind)) {
+    return buildFile3Svg(
+      diagram.kind,
+      diagram as unknown as Record<string, unknown>,
+      file3OptsFromCue(cue),
+      prev ? file3OptsFromCue(prev) : null,
+    );
   }
   return null;
 }

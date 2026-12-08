@@ -4,6 +4,7 @@ import type {
   QuestionBeat,
   QuestionRetry,
 } from "./types";
+import { stripStaffDeveloperNotes } from "./speechText";
 
 /** Student simulation default: 2 wrong tries, then continue. */
 export const DEFAULT_STUDENT_QUESTION_RETRY: Required<
@@ -55,22 +56,32 @@ export function resolveQuestionRetry(
  */
 export function resolveExhaustedWrongTeachingLines(
   question: Question,
+  opts: { maths?: boolean } = {},
 ): string[] {
+  // Staff QA notes are stripped in maths courses only; coding text stays as written.
+  const clean = (text: string) =>
+    opts.maths ? stripStaffDeveloperNotes(text) : text;
   if (question.type === "code_test") {
-    const demoTeach = question.code_example?.explanation?.trim();
+    const demoTeach = clean(
+      question.code_example?.explanation?.trim() ?? "",
+    );
     if (demoTeach) {
       return [`Here's how it should work. ${demoTeach}`];
     }
   }
 
   if (question.type === "formula_test") {
-    const formulaTeach = question.formula_example?.explanation?.trim();
+    const formulaTeach = clean(
+      question.formula_example?.explanation?.trim() ?? "",
+    );
     if (formulaTeach) {
       return [`Here's how it should work. ${formulaTeach}`];
     }
   }
 
-  const explanation = question.explanation?.trim();
+  const explanation = clean(
+    question.explanation?.trim() ?? "",
+  );
   if (!explanation) return [];
 
   // Avoid speaking success-phrased copy after a failed attempt.

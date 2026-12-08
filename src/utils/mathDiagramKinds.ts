@@ -46,10 +46,37 @@ function colorName(name: string): string {
   return map[name.toLowerCase()] ?? name;
 }
 
+/**
+ * Motion helpers. Builders get the previous cue state (`prev`) and mark only
+ * what changed with a CSS class (keyframes live in index.css under
+ * `.math-diagram-live`). Inline SVG restarts those animations whenever the
+ * markup changes, so each cue plays `animate(prev → next)` once and the final
+ * frame is the plain `render(next)` drawing.
+ */
+export type MotionVars = Record<string, string | number>;
+
+export function motionAttr(cls: string, vars: MotionVars = {}, extraStyle = ""): string {
+  const style = [
+    ...Object.entries(vars).map(([k, v]) => `--${k}:${v}`),
+    ...(extraStyle ? [extraStyle] : []),
+  ].join(";");
+  return ` class="${cls}"${style ? ` style="${style}"` : ""}`;
+}
+
+let clipSeq = 0;
+function nextClipId(prefix: string): string {
+  clipSeq = (clipSeq + 1) % 1_000_000;
+  return `${prefix}-${clipSeq}`;
+}
+
+/** Previous state for a builder: only animate when a prev is given. */
+type Prev<T> = T | null | undefined;
+
 /** 1–100 chart; lit cells stay highlighted. */
 export function buildHundredChartSvg(
   d: Record<string, unknown>,
   opts?: { highlight?: number | null; litCells?: number[] | null },
+  prev?: Prev<{ highlight?: number | null; litCells?: number[] | null }>,
 ): string {
   const max = Math.min(100, Math.max(10, Math.trunc(num(d.max, 100))));
   const cols = 10;
@@ -59,14 +86,19 @@ export function buildHundredChartSvg(
   const pad = 8;
   const width = pad * 2 + cols * (cell + gap) - gap;
   const height = pad * 2 + rows * (cell + gap) - gap;
+  const litOf = (o?: { highlight?: number | null; litCells?: number[] | null } | null) => {
+    const set = new Set<number>(Array.isArray(o?.litCells) ? o!.litCells! : []);
+    if (o?.highlight != null && o.highlight > 0) set.add(o.highlight);
+    return set;
+  };
   const lit = new Set<number>([
-    ...(Array.isArray(opts?.litCells) ? opts!.litCells! : []),
+    ...litOf(opts),
     ...(Array.isArray(d.highlights)
       ? (d.highlights as unknown[]).map((n) => num(n)).filter((n) => n > 0)
       : []),
   ]);
-  if (opts?.highlight != null && opts.highlight > 0) lit.add(opts.highlight);
   if (typeof d.highlight === "number" && d.highlight > 0) lit.add(d.highlight);
+  const before = prev ? litOf(prev) : null;
 
   const cells: string[] = [];
   for (let n = 1; n <= max; n++) {
@@ -76,14 +108,17 @@ export function buildHundredChartSvg(
     const x = pad + col * (cell + gap);
     const y = pad + row * (cell + gap);
     const on = lit.has(n);
+    const isNew = on && !!before && !before.has(n);
     const fill = on ? "#bfdbfe" : "#fff";
     const stroke = on ? "#1d4ed8" : "#94a3b8";
     const sw = on ? 2.5 : 1;
     const fw = on ? 700 : 500;
     const tc = on ? "#1e3a8a" : "#0f172a";
     cells.push(
-      `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>` +
-        `<text x="${x + cell / 2}" y="${y + cell / 2 + 4}" text-anchor="middle" font-size="11" font-weight="${fw}" fill="${tc}">${n}</text>`,
+      `<g${isNew ? motionAttr("mdm-pop") : ""}>` +
+        `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>` +
+        `<text x="${x + cell / 2}" y="${y + cell / 2 + 4}" text-anchor="middle" font-size="11" font-weight="${fw}" fill="${tc}">${n}</text>` +
+        `</g>`,
     );
   }
   return (
@@ -93,32 +128,38 @@ export function buildHundredChartSvg(
   );
 }
 
-/** Repeating pattern row; show first n; optional core box. */
-export function buildPatternSvg(
-  d: Record<string, unknown>,
-  opts?: { show?: number | null; core?: boolean | null; cueDriven?: boolean },
-): string {
+function patternItems(d: Record<string, unknown>): string[] {
   const rawItems = Array.isArray(d.items)
     ? d.items
     : Array.isArray(d.sequence)
       ? d.sequence
       : ["🔴", "🔵", "🔵"];
-  const items = rawItems.map((it) =>
+  return rawItems.map((it) =>
     typeof it === "string"
       ? it
       : str((it as { label?: unknown; item?: unknown }).label ?? (it as { item?: unknown }).item, "●"),
   );
+}
+
+/** Repeating pattern row; show first n; optional core box (K1). */
+export function buildPatternSvg(
+  d: Record<string, unknown>,
+  opts?: { show?: number | null; core?: boolean | null; cueDriven?: boolean },
+  prev?: Prev<{ show?: number | null; core?: boolean | null }>,
+): string {
+  const items = patternItems(d);
   const startShow =
     typeof d.start === "number" ? Math.max(0, Math.trunc(d.start)) : 0;
-  const show =
-    opts?.show != null
-      ? Math.max(0, Math.trunc(opts.show))
+  const resolveShow = (o?: { show?: number | null } | null) =>
+    o?.show != null
+      ? Math.max(0, Math.trunc(o.show))
       : opts?.cueDriven
         ? startShow
         : typeof d.show === "number"
           ? Math.max(0, Math.trunc(d.show))
           : items.length;
-  const visible = Math.min(items.length, show);
+  const visible = Math.min(items.length, resolveShow(opts));
+  const prevVisible = prev ? Math.min(items.length, resolveShow(prev)) : visible;
   const coreOn = opts?.cueDriven
     ? opts?.core === true
     : opts?.core === true ||
@@ -139,33 +180,32 @@ export function buildPatternSvg(
   const cell = 40;
   const gap = 12;
   const pad = 16;
-  const width = pad * 2 + Math.max(visible, 1) * (cell + gap) - gap;
+  // Room for every item from the start so the picture never rescales.
+  const width = pad * 2 + Math.max(items.length, 1) * (cell + gap) - gap;
   const height = 72;
   const parts: string[] = [];
   if (coreOn) {
-    const coreW = Math.min(coreLen, visible) * (cell + gap) - gap + 10;
+    const coreW = Math.min(coreLen, Math.max(visible, 1)) * (cell + gap) - gap + 10;
+    const isNew = !!prev && prev.core !== true;
     parts.push(
-      `<rect x="${pad - 5}" y="10" width="${coreW}" height="52" rx="8" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="6 4"/>`,
+      `<rect x="${pad - 5}" y="10" width="${coreW}" height="52" rx="8" fill="none" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="6 4"${isNew ? motionAttr("mdm-fade") : ""}/>`,
     );
   }
   for (let i = 0; i < visible; i++) {
     const x = pad + i * (cell + gap) + cell / 2;
     const token = items[i]!;
+    const isNew = !!prev && i >= prevVisible;
+    let shape: string;
     if (/^[\u{1F300}-\u{1FAFF}]$/u.test(token) || token.length <= 2) {
-      parts.push(
-        `<text x="${x}" y="44" text-anchor="middle" font-size="28">${escapeXml(token)}</text>`,
-      );
+      shape = `<text x="${x}" y="44" text-anchor="middle" font-size="28">${escapeXml(token)}</text>`;
     } else if (token.startsWith("#") || colorName(token) !== token) {
-      const fill = colorName(token);
-      parts.push(
-        `<circle cx="${x}" cy="36" r="16" fill="${fill}" stroke="#0f172a" stroke-width="1.5"/>`,
-      );
+      shape = `<circle cx="${x}" cy="36" r="16" fill="${colorName(token)}" stroke="#0f172a" stroke-width="1.5"/>`;
     } else {
-      parts.push(
+      shape =
         `<rect x="${x - 16}" y="20" width="32" height="32" rx="4" fill="#e2e8f0" stroke="#334155" stroke-width="1.5"/>` +
-          `<text x="${x}" y="42" text-anchor="middle" font-size="14">${escapeXml(token.slice(0, 3))}</text>`,
-      );
+        `<text x="${x}" y="42" text-anchor="middle" font-size="14">${escapeXml(token.slice(0, 3))}</text>`;
     }
+    parts.push(`<g${isNew ? motionAttr("mdm-pop") : ""}>${shape}</g>`);
   }
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img">` +
@@ -174,114 +214,143 @@ export function buildPatternSvg(
   );
 }
 
-type CoinFace = { fill: string; label: string; cents: number; r: number; ring?: string };
-
-const COIN_FACE: Record<string, CoinFace> = {
-  "1": { fill: "#cd7f32", label: "1¢", cents: 1, r: 16 },
-  "1c": { fill: "#cd7f32", label: "1¢", cents: 1, r: 16 },
-  "5": { fill: "#c0c0c0", label: "5¢", cents: 5, r: 18 },
-  "5c": { fill: "#c0c0c0", label: "5¢", cents: 5, r: 18 },
-  "10": { fill: "#c0c0c0", label: "10¢", cents: 10, r: 15 },
-  "10c": { fill: "#c0c0c0", label: "10¢", cents: 10, r: 15 },
-  "25": { fill: "#c0c0c0", label: "25¢", cents: 25, r: 22 },
-  "25c": { fill: "#c0c0c0", label: "25¢", cents: 25, r: 22 },
-  "100": { fill: "#eab308", label: "$1", cents: 100, r: 20 },
-  "200": { fill: "#eab308", label: "$2", cents: 200, r: 22, ring: "#c0c0c0" },
-  penny: { fill: "#cd7f32", label: "1¢", cents: 1, r: 16 },
-  nickel: { fill: "#c0c0c0", label: "5¢", cents: 5, r: 18 },
-  dime: { fill: "#c0c0c0", label: "10¢", cents: 10, r: 15 },
-  quarter: { fill: "#c0c0c0", label: "25¢", cents: 25, r: 22 },
-  loonie: { fill: "#eab308", label: "$1", cents: 100, r: 20 },
-  toonie: { fill: "#eab308", label: "$2", cents: 200, r: 22, ring: "#c0c0c0" },
+type CoinFace = {
+  label: string;
+  cents: number;
+  /** Radius scaled from the real coin's diameter. */
+  r: number;
+  fill: string;
+  rim: string;
+  /** Toonie: gold centre inside a silver ring. */
+  core?: string;
+  /** Loonie: 11-sided. */
+  sides?: number;
 };
 
-function resolveCoinFace(raw: unknown): CoinFace {
-  if (typeof raw === "string") {
-    const key = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
-    return (
-      COIN_FACE[key] ??
-      COIN_FACE[String(num(raw))] ?? {
-        fill: "#94a3b8",
-        label: raw,
-        cents: 0,
-        r: 18,
-      }
-    );
-  }
-  const rec = asRecord(raw);
-  const value = str(rec.coin ?? rec.value ?? rec.label, "coin");
-  const key = value.toLowerCase().replace(/[^a-z0-9]/g, "");
+const SILVER = { fill: "#d9dde3", rim: "#9aa3ad" };
+const COINS_BY_CENTS: Record<number, CoinFace> = {
+  1: { label: "1¢", cents: 1, r: 17, fill: "#c27c4e", rim: "#8a5230" },
+  5: { label: "5¢", cents: 5, r: 19, ...SILVER },
+  10: { label: "10¢", cents: 10, r: 16, ...SILVER },
+  25: { label: "25¢", cents: 25, r: 22, ...SILVER },
+  100: { label: "$1", cents: 100, r: 24, fill: "#e2b33c", rim: "#a07a17", sides: 11 },
+  200: { label: "$2", cents: 200, r: 25, fill: "#d9dde3", rim: "#8e979f", core: "#e2b33c" },
+};
+const COIN_WORDS: Record<string, number> = {
+  penny: 1,
+  nickel: 5,
+  dime: 10,
+  quarter: 25,
+  loonie: 100,
+  toonie: 200,
+};
+
+function coinFromCents(cents: number, label?: string): CoinFace {
   return (
-    COIN_FACE[key] ?? {
-      fill: str(rec.color, "#94a3b8"),
-      label: str(rec.label, value),
-      cents: num(rec.cents ?? rec.value, 0),
-      r: 18,
+    COINS_BY_CENTS[cents] ?? {
+      label: label ?? formatCents(cents),
+      cents,
+      r: 19,
+      ...SILVER,
     }
   );
 }
 
+function resolveCoinFace(raw: unknown): CoinFace {
+  const rec = typeof raw === "string" ? null : asRecord(raw);
+  const text = typeof raw === "string" ? raw : str(rec?.coin ?? rec?.value ?? rec?.label, "");
+  const lower = text.toLowerCase().trim();
+  if (COIN_WORDS[lower] != null) return coinFromCents(COIN_WORDS[lower]!);
+  const dollars = /\$\s*(\d+(?:\.\d+)?)/.exec(lower);
+  if (dollars) return coinFromCents(Math.round(Number(dollars[1]) * 100));
+  const cents = /^(\d+)\s*(?:c|¢|cents?)?$/.exec(lower);
+  if (cents) return coinFromCents(Number(cents[1]));
+  if (rec && rec.cents != null) return coinFromCents(num(rec.cents), str(rec.label) || undefined);
+  return { label: text || "coin", cents: 0, r: 19, fill: str(rec?.color, "#94a3b8"), rim: "#64748b" };
+}
+
 function formatCents(cents: number): string {
   if (cents >= 100 && cents % 100 === 0) return `$${cents / 100}`;
-  if (cents >= 100) {
-    const dollars = (cents / 100).toFixed(2).replace(/\.00$/, "");
-    return `$${dollars}`;
-  }
+  if (cents >= 100) return `$${(cents / 100).toFixed(2)}`;
   return `${cents}¢`;
 }
 
-/** Coins in a tray; add/fill shows first k. Total is money, not coin count. */
+function drawCoin(c: CoinFace, x: number, y: number): string {
+  if (c.sides) {
+    const pts: string[] = [];
+    const inner: string[] = [];
+    for (let i = 0; i < c.sides; i++) {
+      const a = (i / c.sides) * Math.PI * 2 - Math.PI / 2;
+      pts.push(`${x + Math.cos(a) * c.r},${y + Math.sin(a) * c.r}`);
+      inner.push(`${x + Math.cos(a) * (c.r - 4)},${y + Math.sin(a) * (c.r - 4)}`);
+    }
+    return (
+      `<polygon points="${pts.join(" ")}" fill="${c.fill}" stroke="${c.rim}" stroke-width="2"/>` +
+      `<polygon points="${inner.join(" ")}" fill="none" stroke="${c.rim}" stroke-width="1" opacity="0.6"/>`
+    );
+  }
+  let out =
+    `<circle cx="${x}" cy="${y}" r="${c.r}" fill="${c.fill}" stroke="${c.rim}" stroke-width="2"/>` +
+    `<circle cx="${x}" cy="${y}" r="${c.r - 3.5}" fill="none" stroke="${c.rim}" stroke-width="1" stroke-dasharray="1.5 1.5" opacity="0.7"/>`;
+  if (c.core) {
+    out += `<circle cx="${x}" cy="${y}" r="${c.r * 0.58}" fill="${c.core}" stroke="#a07a17" stroke-width="1.5"/>`;
+  }
+  // Soft shine so silver reads as metal.
+  out += `<ellipse cx="${x - c.r * 0.3}" cy="${y - c.r * 0.35}" rx="${c.r * 0.35}" ry="${c.r * 0.18}" fill="#fff" opacity="0.45"/>`;
+  return out;
+}
+
+/** Coins land in a tray one by one; running money total (K2). */
 export function buildCoinsSvg(
   d: Record<string, unknown>,
   opts?: { fill?: number | null; total?: boolean | null; cueDriven?: boolean },
+  prev?: Prev<{ fill?: number | null; total?: boolean | null }>,
 ): string {
   const raw = Array.isArray(d.items) ? d.items : ["quarter", "dime", "nickel"];
   const coins = raw.map(resolveCoinFace);
-  const show =
-    opts?.fill != null
-      ? Math.max(0, Math.trunc(opts.fill))
+  const resolveShow = (o?: { fill?: number | null } | null) =>
+    o?.fill != null
+      ? Math.max(0, Math.trunc(o.fill))
       : opts?.cueDriven
         ? 0
         : typeof d.show === "number"
           ? Math.trunc(d.show)
           : coins.length;
-  const visible = coins.slice(0, Math.min(coins.length, show));
-  const maxR = Math.max(18, ...visible.map((c) => c.r), 18);
-  const gap = 10;
-  const pad = 16;
-  const traySlots = Math.max(visible.length, 1);
-  const width = Math.max(
-    160,
-    pad * 2 + traySlots * (maxR * 2 + gap) - gap,
-  );
-  const showTotal = opts?.total === true || d.total === true;
-  const height = showTotal ? 108 : 78;
-  const trayH = height - (showTotal ? 34 : 12);
+  const shown = Math.min(coins.length, resolveShow(opts));
+  const prevShown = prev ? Math.min(coins.length, resolveShow(prev)) : shown;
+  const slot = 56;
+  const pad = 14;
+  const width = Math.max(200, pad * 2 + Math.max(coins.length, 1) * slot);
+  const trayY = 10;
+  const trayH = 82;
+  const height = 132;
+  const cy = trayY + 34;
   const parts: string[] = [
-    `<rect x="6" y="6" width="${width - 12}" height="${trayH}" rx="12" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>`,
+    `<rect x="6" y="${trayY}" width="${width - 12}" height="${trayH}" rx="14" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>`,
   ];
-  visible.forEach((c, i) => {
-    const x = pad + i * (maxR * 2 + gap) + maxR;
-    const y = 12 + trayH / 2;
-    if (c.ring) {
-      parts.push(
-        `<circle cx="${x}" cy="${y}" r="${c.r}" fill="${c.ring}" stroke="#334155" stroke-width="2"/>` +
-          `<circle cx="${x}" cy="${y}" r="${c.r * 0.55}" fill="${c.fill}" stroke="#334155" stroke-width="1"/>`,
-      );
-    } else {
-      parts.push(
-        `<circle cx="${x}" cy="${y}" r="${c.r}" fill="${c.fill}" stroke="#334155" stroke-width="2"/>`,
-      );
-    }
+  for (let i = 0; i < shown; i++) {
+    const c = coins[i]!;
+    const x = pad + i * slot + slot / 2;
+    const isNew = !!prev && i >= prevShown;
     parts.push(
-      `<text x="${x}" y="${y + c.r + 14}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">${escapeXml(c.label)}</text>`,
+      `<g${isNew ? motionAttr("mdm-slide", { dx: "0px", dy: "-46px", delay: `${(i - prevShown) * 120}ms` }) : ""}>` +
+        drawCoin(c, x, cy) +
+        `<text x="${x}" y="${cy + 38}" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">${escapeXml(c.label)}</text>` +
+        `</g>`,
     );
-  });
-  if (showTotal) {
-    const sum = visible.reduce((s, c) => s + (c.cents || 0), 0);
-    const label = sum > 0 ? formatCents(sum) : `${visible.length} coins`;
+  }
+  const showTotal = opts?.total === true || (!opts?.cueDriven && d.total === true);
+  const sum = coins.slice(0, shown).reduce((s, c) => s + (c.cents || 0), 0);
+  // Running total counts up in money as each coin lands; total:true shows it as the answer.
+  if (shown > 0 && (opts?.cueDriven || showTotal)) {
+    const label = sum > 0 ? (showTotal ? `Total: ${formatCents(sum)}` : formatCents(sum)) : `${shown} coins`;
+    const changed = !!prev && (prevShown !== shown || (showTotal && prev.total !== true));
+    const chipW = showTotal ? 120 : 64;
     parts.push(
-      `<text x="${width / 2}" y="${height - 10}" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">${escapeXml(label)}</text>`,
+      `<g${changed ? motionAttr("mdm-pop") : ""}>` +
+        `<rect x="${width / 2 - chipW / 2}" y="${height - 32}" width="${chipW}" height="26" rx="13" fill="${showTotal ? "#0f172a" : "#fff"}" stroke="#0f172a" stroke-width="1.5"/>` +
+        `<text x="${width / 2}" y="${height - 14}" text-anchor="middle" font-size="15" font-weight="800" fill="${showTotal ? "#fff" : "#0f172a"}">${escapeXml(label)}</text>` +
+        `</g>`,
     );
   }
   return (
@@ -309,10 +378,11 @@ function parsePath(raw: unknown): GridPoint[] {
     .filter((p) => p.r >= 0 && p.c >= 0);
 }
 
-/** Robot steps along a grid path. */
+/** Robot slides one square per step and leaves a trail (K3). */
 export function buildGridSvg(
   d: Record<string, unknown>,
   opts?: { step?: number | null; cueDriven?: boolean },
+  prev?: Prev<{ step?: number | null }>,
 ): string {
   const rows = Math.max(1, Math.min(12, Math.trunc(num(d.rows, 4))));
   const cols = Math.max(1, Math.min(12, Math.trunc(num(d.cols ?? d.columns, 4))));
@@ -324,61 +394,79 @@ export function buildGridSvg(
       : { r: 0, c: 0 };
   const goalPt: GridPoint | null = Array.isArray(d.goal) && d.goal.length >= 2
     ? { r: Math.trunc(num(d.goal[0])), c: Math.trunc(num(d.goal[1])) }
-    : null;
-  const step =
-    opts?.step != null
-      ? Math.max(0, Math.trunc(opts.step))
+    : path.length
+      ? { ...path[path.length - 1]! }
+      : null;
+  const resolveStep = (o?: { step?: number | null } | null) =>
+    o?.step != null
+      ? Math.max(0, Math.trunc(o.step))
       : opts?.cueDriven
         ? 0
         : typeof d.step === "number"
           ? Math.trunc(d.step)
-          : path.length
-            ? path.length
-            : 0;
-  const cell = 36;
+          : path.length;
+  const step = Math.min(path.length, resolveStep(opts));
+  const prevStep = prev ? Math.min(path.length, resolveStep(prev)) : step;
+  const cell = 40;
   const pad = 12;
   const width = pad * 2 + cols * cell;
   const height = pad * 2 + rows * cell;
+  const center = (p: GridPoint) => ({
+    x: pad + p.c * cell + cell / 2,
+    y: pad + p.r * cell + cell / 2,
+  });
+  const inside = (p: GridPoint) => p.r < rows && p.c < cols;
   const parts: string[] = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const x = pad + c * cell;
-      const y = pad + r * cell;
       parts.push(
-        `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" fill="#fff" stroke="#94a3b8" stroke-width="1.5"/>`,
+        `<rect x="${pad + c * cell}" y="${pad + r * cell}" width="${cell}" height="${cell}" fill="#fff" stroke="#94a3b8" stroke-width="1.5"/>`,
       );
     }
   }
-  if (goalPt && goalPt.r < rows && goalPt.c < cols) {
-    const gx = pad + goalPt.c * cell + cell / 2;
-    const gy = pad + goalPt.r * cell + cell / 2;
-    const goalItem = str(d.goal_item ?? d.goalItem, "⭐");
+  if (inside(startPt)) {
+    const s = center(startPt);
     parts.push(
-      `<text x="${gx}" y="${gy + 2}" text-anchor="middle" dominant-baseline="central" font-size="20">${escapeXml(goalItem)}</text>`,
+      `<rect x="${s.x - cell / 2 + 3}" y="${s.y - cell / 2 + 3}" width="${cell - 6}" height="${cell - 6}" rx="6" fill="#ecfdf5"/>`,
     );
   }
-  const walked = path.slice(0, Math.min(path.length, step));
-  const trail: GridPoint[] = step > 0 ? [startPt, ...walked] : [startPt];
-  for (let i = 1; i < trail.length; i++) {
-    const prev = trail[i - 1]!;
-    const p = trail[i]!;
-    if (p.r >= rows || p.c >= cols) continue;
-    const x = pad + p.c * cell + cell / 2;
-    const y = pad + p.r * cell + cell / 2;
-    const x1 = pad + prev.c * cell + cell / 2;
-    const y1 = pad + prev.r * cell + cell / 2;
+  if (goalPt && inside(goalPt)) {
+    const g = center(goalPt);
+    const goalItem = str(d.goal_item ?? d.goalItem, "⭐");
     parts.push(
-      `<line x1="${x1}" y1="${y1}" x2="${x}" y2="${y}" stroke="#60a5fa" stroke-width="3" stroke-linecap="round"/>` +
-        `<circle cx="${x}" cy="${y}" r="5" fill="${i === trail.length - 1 ? '#2563eb' : '#93c5fd'}"/>`,
+      `<text x="${g.x}" y="${g.y + 2}" text-anchor="middle" dominant-baseline="central" font-size="24">${escapeXml(goalItem)}</text>`,
+    );
+  }
+  const trail: GridPoint[] = [startPt, ...path.slice(0, step)];
+  for (let i = 1; i < trail.length; i++) {
+    const a = trail[i - 1]!;
+    const b = trail[i]!;
+    if (!inside(a) || !inside(b)) continue;
+    const p0 = center(a);
+    const p1 = center(b);
+    const isNew = !!prev && i > prevStep;
+    const len = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+    parts.push(
+      `<line x1="${p0.x}" y1="${p0.y}" x2="${p1.x}" y2="${p1.y}" stroke="#60a5fa" stroke-width="4" stroke-linecap="round"${isNew ? motionAttr("mdm-draw", { len: len.toFixed(1), dur: "400ms", delay: `${(i - prevStep - 1) * 400}ms` }) : ""}/>`,
     );
   }
   const cur = trail[trail.length - 1] ?? startPt;
-  if (cur.r < rows && cur.c < cols) {
-    const x = pad + cur.c * cell + cell / 2;
-    const y = pad + cur.r * cell + cell / 2;
+  if (inside(cur)) {
+    const { x, y } = center(cur);
     const robot = str(d.item ?? d.robot, "🤖");
+    let motion = "";
+    if (prev && prevStep !== step) {
+      const from = center(trail[Math.min(prevStep, trail.length - 1)] ?? startPt);
+      const squares = Math.max(1, Math.abs(step - prevStep));
+      motion = motionAttr("mdm-slide", {
+        dx: `${(from.x - x).toFixed(1)}px`,
+        dy: `${(from.y - y).toFixed(1)}px`,
+        dur: `${400 * squares}ms`,
+        "from-opacity": 1,
+      });
+    }
     parts.push(
-      `<text x="${x}" y="${y + 2}" text-anchor="middle" dominant-baseline="central" font-size="22">${escapeXml(robot)}</text>`,
+      `<g${motion}><text x="${x}" y="${y + 2}" text-anchor="middle" dominant-baseline="central" font-size="26">${escapeXml(robot)}</text></g>`,
     );
   }
   return (
@@ -388,59 +476,63 @@ export function buildGridSvg(
   );
 }
 
-/** Fair share: deal items onto plates round-robin. */
+/** Fair share: cookies slide from the pile to plates 1, 2, 3, 1, 2, 3… (K4). */
 export function buildShareSvg(
   d: Record<string, unknown>,
   opts?: { deal?: number | null; cueDriven?: boolean },
+  prev?: Prev<{ deal?: number | null }>,
 ): string {
   const plates = Math.max(1, Math.min(8, Math.trunc(num(d.plates, 2))));
   const totalItems = Math.max(
     0,
     Math.min(24, Math.trunc(num(d.items ?? d.count, plates * 2))),
   );
-  const dealt =
-    opts?.deal != null
-      ? Math.max(0, Math.trunc(opts.deal))
+  const resolveDealt = (o?: { deal?: number | null } | null) =>
+    o?.deal != null
+      ? Math.max(0, Math.trunc(o.deal))
       : opts?.cueDriven
         ? 0
         : typeof d.dealt === "number"
           ? Math.trunc(d.dealt)
           : totalItems;
-  const placed = Math.min(totalItems, dealt);
-  const remaining = Math.max(0, totalItems - placed);
+  const placed = Math.min(totalItems, resolveDealt(opts));
+  const prevPlaced = prev ? Math.min(totalItems, resolveDealt(prev)) : placed;
   const item = str(d.item, "🍎");
-  const plateW = 70;
+  const plateW = 96;
   const gap = 16;
   const pad = 12;
-  const width = pad * 2 + plates * (plateW + gap) - gap;
-  const height = remaining > 0 || opts?.cueDriven ? 150 : 120;
+  const width = Math.max(pad * 2 + plates * (plateW + gap) - gap, pad * 2 + totalItems * 22);
+  const height = 150;
+  const pileY = 30;
+  const plateY = 112;
+  const pileX = (cookie: number) =>
+    // Cookie k (1-based) leaves from the right end of the pile.
+    width / 2 + (totalItems - cookie - (totalItems - 1) / 2) * 22;
+  const perPlateMax = Math.ceil(totalItems / plates) || 1;
+  const plateX = (p: number) => pad + p * (plateW + gap) + plateW / 2;
+  const slotX = (p: number, j: number) => plateX(p) + (j - (perPlateMax - 1) / 2) * 24;
   const parts: string[] = [];
-  if (remaining > 0) {
-    for (let i = 0; i < remaining; i++) {
-      const ix = pad + 12 + i * 18;
-      parts.push(
-        `<text x="${ix}" y="28" text-anchor="middle" font-size="18">${escapeXml(item)}</text>`,
-      );
-    }
-  }
-  const perPlate: number[] = Array.from({ length: plates }, () => 0);
-  for (let i = 0; i < placed; i++) {
-    perPlate[i % plates]! += 1;
-  }
-  const plateY = remaining > 0 || opts?.cueDriven ? 108 : 88;
-  for (let p = 0; p < plates; p++) {
-    const x = pad + p * (plateW + gap);
+  for (let k = placed + 1; k <= totalItems; k++) {
     parts.push(
-      `<ellipse cx="${x + plateW / 2}" cy="${plateY}" rx="${plateW / 2}" ry="14" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>` +
-        `<text x="${x + plateW / 2}" y="${plateY + 24}" text-anchor="middle" font-size="11" fill="#64748b">Plate ${p + 1}</text>`,
+      `<text x="${pileX(k)}" y="${pileY}" text-anchor="middle" dominant-baseline="central" font-size="20">${escapeXml(item)}</text>`,
     );
-    const n = perPlate[p] ?? 0;
-    for (let i = 0; i < n; i++) {
-      const ix = x + plateW / 2 + (i - (n - 1) / 2) * 16;
-      parts.push(
-        `<text x="${ix}" y="${plateY - 18}" text-anchor="middle" font-size="20">${escapeXml(item)}</text>`,
-      );
-    }
+  }
+  for (let p = 0; p < plates; p++) {
+    parts.push(
+      `<ellipse cx="${plateX(p)}" cy="${plateY}" rx="${plateW / 2}" ry="14" fill="#fef3c7" stroke="#b45309" stroke-width="2"/>` +
+        `<text x="${plateX(p)}" y="${plateY + 28}" text-anchor="middle" font-size="11" fill="#64748b">Plate ${p + 1}</text>`,
+    );
+  }
+  for (let k = 1; k <= placed; k++) {
+    const p = (k - 1) % plates;
+    const j = Math.floor((k - 1) / plates);
+    const x = slotX(p, j);
+    const y = plateY - 14;
+    const isNew = !!prev && k > prevPlaced;
+    parts.push(
+      `<g${isNew ? motionAttr("mdm-slide", { dx: `${(pileX(k) - x).toFixed(1)}px`, dy: `${pileY - y}px`, dur: "450ms", delay: `${(k - prevPlaced - 1) * 200}ms`, "from-opacity": 1 }) : ""}>` +
+        `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="20">${escapeXml(item)}</text></g>`,
+    );
   }
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img">` +
@@ -449,113 +541,164 @@ export function buildShareSvg(
   );
 }
 
-/** Fraction circle / bar / set. */
+/** Fraction circle (pizza) / bar / set: whole first, cuts draw in, parts shade (K5). */
 export function buildFractionModelSvg(
   d: Record<string, unknown>,
   opts?: { split?: number | null; shade?: number | null; cueDriven?: boolean },
+  prev?: Prev<{ split?: number | null; shade?: number | null }>,
 ): string {
   const shape = str(d.shape, "circle").toLowerCase();
-  const parts = Math.max(
-    1,
-    Math.min(
-      16,
-      Math.trunc(
-        num(
-          opts?.split ??
-            (opts?.cueDriven ? 1 : undefined) ??
-            d.parts ??
-            d.split,
-          opts?.cueDriven ? 1 : 4,
+  const resolveParts = (o?: { split?: number | null } | null) =>
+    Math.max(
+      1,
+      Math.min(
+        16,
+        Math.trunc(
+          num(
+            o?.split ?? (opts?.cueDriven ? 1 : undefined) ?? d.parts ?? d.split,
+            opts?.cueDriven ? 1 : 4,
+          ),
         ),
       ),
-    ),
-  );
-  const shaded = Math.max(
-    0,
-    Math.min(
-      parts,
-      Math.trunc(
-        num(
-          opts?.shade ??
-            (opts?.cueDriven ? 0 : undefined) ??
-            d.shaded ??
-            d.shade,
-          opts?.cueDriven ? 0 : Math.ceil(parts / 2),
+    );
+  const resolveShade = (o: { shade?: number | null } | null | undefined, parts: number) =>
+    Math.max(
+      0,
+      Math.min(
+        parts,
+        Math.trunc(
+          num(
+            o?.shade ?? (opts?.cueDriven ? 0 : undefined) ?? d.shaded ?? d.shade,
+            opts?.cueDriven ? 0 : Math.ceil(parts / 2),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  const parts = resolveParts(opts);
+  const shaded = resolveShade(opts, parts);
+  const prevParts = prev ? resolveParts(prev) : parts;
+  const prevShaded = prev ? resolveShade(prev, prevParts) : shaded;
+  const shadeFill = "#f59e0b";
+  const fadeIf = (cond: boolean, i = 0) =>
+    cond ? motionAttr("mdm-fade", { delay: `${i * 150}ms` }) : "";
+
   if (shape === "bar" || shape === "strip") {
     const width = 280;
     const height = 70;
     const pad = 12;
     const barW = width - pad * 2;
     const cellW = barW / parts;
-    const cells: string[] = [];
-    for (let i = 0; i < parts; i++) {
-      const x = pad + i * cellW;
-      cells.push(
-        `<rect x="${x}" y="18" width="${cellW}" height="34" fill="${i < shaded ? '#f59e0b' : '#fff'}" stroke="#0f172a" stroke-width="2"/>`,
+    const out: string[] = [
+      `<rect x="${pad}" y="18" width="${barW}" height="34" fill="#fff" stroke="#0f172a" stroke-width="2"/>`,
+    ];
+    for (let i = 0; i < shaded; i++) {
+      out.push(
+        `<rect x="${pad + i * cellW}" y="18" width="${cellW}" height="34" fill="${shadeFill}"${fadeIf(!!prev && (i >= prevShaded || parts !== prevParts), i - prevShaded)}/>`,
       );
     }
+    const prevCuts = new Set<string>();
+    for (let i = 1; i < prevParts; i++) prevCuts.add(((i / prevParts) * barW).toFixed(2));
+    for (let i = 1; i < parts; i++) {
+      const offset = (i / parts) * barW;
+      const isNew = !!prev && !prevCuts.has(offset.toFixed(2));
+      out.push(
+        `<line x1="${pad + offset}" y1="18" x2="${pad + offset}" y2="52" stroke="#0f172a" stroke-width="2"${isNew ? motionAttr("mdm-draw", { len: 34, dur: "500ms" }) : ""}/>`,
+      );
+    }
+    out.push(`<rect x="${pad}" y="18" width="${barW}" height="34" fill="none" stroke="#0f172a" stroke-width="2"/>`);
     return (
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img">` +
-      cells.join("") +
+      out.join("") +
       `</svg>`
     );
   }
   if (shape === "set") {
     const width = Math.max(160, parts * 36 + 24);
     const height = 70;
-    const cells: string[] = [];
+    const out: string[] = [];
     for (let i = 0; i < parts; i++) {
       const x = 20 + i * 36;
-      cells.push(
-        `<circle cx="${x}" cy="35" r="14" fill="${i < shaded ? '#f59e0b' : '#fff'}" stroke="#0f172a" stroke-width="2"/>`,
+      out.push(
+        `<circle cx="${x}" cy="35" r="14" fill="${i < shaded ? shadeFill : "#fff"}" stroke="#0f172a" stroke-width="2"${i < shaded ? fadeIf(!!prev && i >= prevShaded) : ""}/>`,
       );
     }
     return (
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img">` +
-      cells.join("") +
+      out.join("") +
       `</svg>`
     );
   }
-  // circle / pizza — always draw the whole disk first (E5/K5).
-  const size = 160;
+
+  // Circle / pizza: the whole shape is always there first; cuts are lines.
+  const size = 170;
   const cx = size / 2;
   const cy = size / 2;
-  const r = 60;
-  const slices: string[] = [
-    `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff7ed" stroke="#b45309" stroke-width="4"/>`,
+  const r = 66;
+  const pizza = shape === "pizza";
+  const out: string[] = [
+    `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fef3c7" stroke="#d97706" stroke-width="7"/>`,
   ];
-  if (parts <= 1) {
-    if (shaded > 0) {
-      slices.push(
-        `<circle cx="${cx}" cy="${cy}" r="${r - 2}" fill="#f59e0b" stroke="none"/>`,
-      );
+  if (pizza) {
+    for (const [px, py] of [[-28, -22], [20, -30], [30, 14], [-12, 26], [-34, 10], [4, -4]]) {
+      out.push(`<circle cx="${cx + px!}" cy="${cy + py!}" r="7" fill="#dc2626" opacity="0.85"/>`);
     }
-  } else {
-    for (let i = 0; i < parts; i++) {
-      const a0 = (i / parts) * Math.PI * 2 - Math.PI / 2;
-      const a1 = ((i + 1) / parts) * Math.PI * 2 - Math.PI / 2;
-      const x0 = cx + Math.cos(a0) * r;
-      const y0 = cy + Math.sin(a0) * r;
-      const x1 = cx + Math.cos(a1) * r;
-      const y1 = cy + Math.sin(a1) * r;
-      const large = 1 / parts > 0.5 ? 1 : 0;
-      slices.push(
-        `<path d="M ${cx} ${cy} L ${x0} ${y0} A ${r} ${r} 0 ${large} 1 ${x1} ${y1} Z" fill="${i < shaded ? '#f59e0b' : '#fff7ed'}" stroke="#0f172a" stroke-width="2.5"/>`,
-      );
+  }
+  const angleOf = (i: number, n: number) => (i / n) * Math.PI * 2 - Math.PI / 2;
+  for (let i = 0; i < shaded; i++) {
+    const isNew = !!prev && (i >= prevShaded || parts !== prevParts);
+    if (parts <= 1) {
+      out.push(`<circle cx="${cx}" cy="${cy}" r="${r - 3}" fill="${shadeFill}" opacity="0.85"${fadeIf(isNew)}/>`);
+      continue;
     }
+    const a0 = angleOf(i, parts);
+    const a1 = angleOf(i + 1, parts);
+    const large = 1 / parts > 0.5 ? 1 : 0;
+    out.push(
+      `<path d="M ${cx} ${cy} L ${cx + Math.cos(a0) * (r - 3)} ${cy + Math.sin(a0) * (r - 3)} A ${r - 3} ${r - 3} 0 ${large} 1 ${cx + Math.cos(a1) * (r - 3)} ${cy + Math.sin(a1) * (r - 3)} Z" fill="${shadeFill}" opacity="0.85"${fadeIf(isNew, i - prevShaded)}/>`,
+    );
+  }
+  if (parts > 1) {
+    const key = (a: number) => (((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)).toFixed(3);
+    const prevAngles = new Set<string>();
+    if (prevParts > 1) {
+      for (let i = 0; i < prevParts; i++) prevAngles.add(key(angleOf(i, prevParts)));
+    }
+    const angles = Array.from({ length: parts }, (_, i) => angleOf(i, parts));
+    const used = new Set<number>();
+    let order = 0;
+    angles.forEach((a, i) => {
+      if (used.has(i)) return;
+      used.add(i);
+      const isNew = !!prev && !prevAngles.has(key(a));
+      // Opposite cut → one line straight across (like a knife), else a radius.
+      const opp = angles.findIndex((b, j) => !used.has(j) && key(b) === key(a + Math.PI));
+      const ex = cx + Math.cos(a) * r;
+      const ey = cy + Math.sin(a) * r;
+      let line: string;
+      let len: number;
+      if (opp >= 0 && (!prev || isNew === !prevAngles.has(key(angles[opp]!)))) {
+        used.add(opp);
+        const ox = cx + Math.cos(a + Math.PI) * r;
+        const oy = cy + Math.sin(a + Math.PI) * r;
+        line = `x1="${ox}" y1="${oy}" x2="${ex}" y2="${ey}"`;
+        len = r * 2;
+      } else {
+        line = `x1="${cx}" y1="${cy}" x2="${ex}" y2="${ey}"`;
+        len = r;
+      }
+      out.push(
+        `<line ${line} stroke="#7c2d12" stroke-width="3" stroke-linecap="round"${isNew ? motionAttr("mdm-draw", { len: len.toFixed(1), dur: "500ms", delay: `${order++ * 250}ms` }) : ""}/>`,
+      );
+    });
   }
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" role="img">` +
-    slices.join("") +
+    out.join("") +
     `</svg>`
   );
 }
 
-/** Polygon with optional side highlight and fold line. */
+/** Polygon: sides light and stay numbered; fold flips one half over (K6, L2). */
 export function buildShapesSvg(
   d: Record<string, unknown>,
   opts?: {
@@ -564,6 +707,7 @@ export function buildShapesSvg(
     litSides?: number[] | null;
     cueDriven?: boolean;
   },
+  prev?: Prev<{ highlight?: number | null; fold?: boolean | null; litSides?: number[] | null }>,
 ): string {
   const shapeName = str(d.shape, "triangle").toLowerCase();
   const sides = Math.max(
@@ -584,22 +728,21 @@ export function buildShapesSvg(
       ),
     ),
   );
-  const highlight =
-    opts?.highlight != null
-      ? Math.trunc(opts.highlight)
-      : typeof d.highlight === "number"
-        ? Math.trunc(d.highlight)
-        : null;
-  const lit = new Set<number>([
-    ...(Array.isArray(opts?.litSides) ? opts!.litSides! : []),
-    ...(highlight != null && highlight > 0 ? [highlight] : []),
-  ]);
+  const litOf = (o?: { highlight?: number | null; litSides?: number[] | null } | null) => {
+    const set = new Set<number>(Array.isArray(o?.litSides) ? o!.litSides! : []);
+    const h = o?.highlight ?? (o === opts && typeof d.highlight === "number" ? d.highlight : null);
+    if (h != null && h > 0) set.add(Math.trunc(h));
+    return set;
+  };
+  const lit = litOf(opts);
+  const prevLit = prev ? litOf(prev) : null;
   const fold = opts?.fold === true || (!opts?.cueDriven && d.fold === true);
-  const size = 180;
+  const foldIsNew = fold && !!prev && prev.fold !== true;
+  const size = 190;
   const cx = size / 2;
   const cy = size / 2;
-  const r = 62;
-  // L2: squares/rects sit flat (flat bottom). Only rotate when authored.
+  const r = 64;
+  // L2: squares/rectangles sit flat; only rotate when the diagram asks.
   const rotateDeg = num(d.rotate, 0);
   const isFlat = sides === 4 && (shapeName.includes("square") || shapeName.includes("rect"));
   const pts: Array<{ x: number; y: number }> = [];
@@ -610,39 +753,84 @@ export function buildShapesSvg(
     const a = base + (rotateDeg * Math.PI) / 180;
     pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r });
   }
-  const poly = pts.map((p) => `${p.x},${p.y}`).join(" ");
-  const edges: string[] = [];
+  const poly = pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ");
+  const out: string[] = [`<polygon points="${poly}" fill="#dbeafe" stroke="none"/>`];
+  const labels: string[] = [];
   for (let i = 0; i < sides; i++) {
     const a = pts[i]!;
     const b = pts[(i + 1) % sides]!;
     const on = lit.has(i + 1);
-    const mx = (a.x + b.x) / 2;
-    const my = (a.y + b.y) / 2;
-    edges.push(
-      `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${on ? '#dc2626' : '#2563eb'}" stroke-width="${on ? 5 : 3}" stroke-linecap="round"/>`,
+    const isNew = on && !!prevLit && !prevLit.has(i + 1);
+    out.push(
+      `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#2563eb" stroke-width="3" stroke-linecap="round"/>`,
     );
     if (on) {
-      edges.push(
-        `<text x="${mx}" y="${my}" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="700" fill="#991b1b">${i + 1}</text>`,
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      out.push(
+        `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#dc2626" stroke-width="6" stroke-linecap="round"${isNew ? motionAttr("mdm-draw", { len: len.toFixed(1), dur: "450ms" }) : ""}/>`,
+      );
+      // Number just outside the side's midpoint.
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      const dx = mx - cx;
+      const dy = my - cy;
+      const dl = Math.hypot(dx, dy) || 1;
+      labels.push(
+        `<g${isNew ? motionAttr("mdm-pop", { delay: "250ms" }) : ""}>` +
+          `<circle cx="${mx + (dx / dl) * 16}" cy="${my + (dy / dl) * 16}" r="10" fill="#fff" stroke="#dc2626" stroke-width="2"/>` +
+          `<text x="${mx + (dx / dl) * 16}" y="${my + (dy / dl) * 16}" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="800" fill="#991b1b">${i + 1}</text></g>`,
       );
     }
   }
-  let foldGfx = "";
   if (fold) {
-    foldGfx =
-      `<line x1="${cx}" y1="${cy - r - 8}" x2="${cx}" y2="${cy + r + 8}" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="8 5"/>` +
-      `<path d="M ${cx + 8} ${cy - r * 0.55} Q ${cx + r * 0.85} ${cy} ${cx + 8} ${cy + r * 0.55}" fill="none" stroke="#f97316" stroke-width="2.5" stroke-linecap="round"/>`;
+    const horizontal = str(d.symmetry_line ?? d.fold_line, "vertical").toLowerCase().startsWith("h");
+    const line = horizontal
+      ? `x1="${cx - r - 10}" y1="${cy}" x2="${cx + r + 10}" y2="${cy}"`
+      : `x1="${cx}" y1="${cy - r - 10}" x2="${cx}" y2="${cy + r + 10}"`;
+    if (foldIsNew) {
+      // One half (right or bottom) flips over the line, rests on the other half, flips back.
+      const id = nextClipId("mdm-fold");
+      const half = horizontal
+        ? `<rect x="0" y="${cy}" width="${size}" height="${size - cy}"/>`
+        : `<rect x="${cx}" y="0" width="${size - cx}" height="${size}"/>`;
+      out.push(
+        `<defs><clipPath id="${id}">${half}</clipPath></defs>` +
+          `<g${motionAttr(horizontal ? "mdm-flip-y" : "mdm-flip-x", {}, `transform-origin:${cx}px ${cy}px`)}>` +
+          `<g clip-path="url(#${id})"><polygon points="${poly}" fill="#fdba74" fill-opacity="0.9" stroke="#ea580c" stroke-width="3"/></g></g>`,
+      );
+    }
+    out.push(
+      `<line ${line} stroke="#dc2626" stroke-width="2.5" stroke-dasharray="8 5"${foldIsNew ? motionAttr("mdm-fade") : ""}/>`,
+    );
   }
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" role="img">` +
-    `<polygon points="${poly}" fill="#dbeafe" stroke="none"/>` +
-    edges.join("") +
-    foldGfx +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" role="img" overflow="visible">` +
+    out.join("") +
+    labels.join("") +
     `</svg>`
   );
 }
 
-/** Units laid along an object. */
+/** A paper clip lying flat, `len` long, top-left at (x, y). */
+function paperClipPath(x: number, y: number, len: number): string {
+  const xL = x + 1;
+  const xR = x + len - 1;
+  return (
+    `M ${x + len * 0.34} ${y + 4} H ${xR - 10} A 4 4 0 0 1 ${xR - 10} ${y + 12} ` +
+    `H ${xL + 6} A 5 5 0 0 1 ${xL + 6} ${y + 2} H ${xR - 6} A 6 6 0 0 1 ${xR - 6} ${y + 14} H ${x + len * 0.26}`
+  );
+}
+
+function unitName(d: Record<string, unknown>, n: number): string {
+  const named = str(d.unit_name ?? d.unitName);
+  if (named) return n === 1 ? named.replace(/s$/, "") : named;
+  const unit = str(d.unit, "📎");
+  if (unit === "📎" || /clip/i.test(unit)) return n === 1 ? "paper clip" : "paper clips";
+  if (unit === "🧱" || /cube|block/i.test(unit)) return n === 1 ? "cube" : "cubes";
+  return n === 1 ? "unit" : "units";
+}
+
+/** Units laid end to end under an object drawn to scale (K7). */
 export function buildMeasureSvg(
   d: Record<string, unknown>,
   opts?: {
@@ -651,46 +839,80 @@ export function buildMeasureSvg(
     total?: boolean | null;
     cueDriven?: boolean;
   },
+  prev?: Prev<{ fill?: number | null; highlight?: number | null; total?: boolean | null }>,
 ): string {
   const units = Math.max(
     1,
     Math.min(20, Math.trunc(num(d.units ?? d.length ?? d.count, 5))),
   );
-  const placed =
-    opts?.fill != null
-      ? Math.max(0, Math.trunc(opts.fill))
-      : opts?.highlight != null
-        ? Math.trunc(opts.highlight)
+  const resolvePlaced = (o?: { fill?: number | null; highlight?: number | null } | null) =>
+    o?.fill != null
+      ? Math.max(0, Math.trunc(o.fill))
+      : o?.highlight != null
+        ? Math.trunc(o.highlight)
         : opts?.cueDriven
           ? 0
           : typeof d.placed === "number"
             ? Math.trunc(d.placed)
             : units;
-  const show = Math.min(units, placed);
-  const unitLabel = str(d.unit, "clip");
-  const objectLabel = str(d.object, "pencil");
-  const cell = 28;
-  const pad = 16;
-  const width = Math.max(220, pad * 2 + units * (cell + 4));
-  const showTotal = opts?.total === true || d.total === true;
-  const height = showTotal ? 110 : 90;
-  const parts: string[] = [
-    // Flat pencil/object bar to scale with the unit length.
-    `<rect x="${pad}" y="18" width="${units * (cell + 4) - 4}" height="14" rx="4" fill="#fbbf24" stroke="#b45309" stroke-width="1.5"/>` +
-      `<polygon points="${pad + units * (cell + 4) - 4},18 ${pad + units * (cell + 4) + 10},25 ${pad + units * (cell + 4) - 4},32" fill="#f59e0b" stroke="#b45309" stroke-width="1"/>` +
-      `<text x="${pad}" y="14" font-size="11" fill="#64748b">${escapeXml(objectLabel)}</text>`,
-  ];
-  for (let i = 0; i < show; i++) {
-    const x = pad + i * (cell + 4);
-    const active = opts?.highlight != null && opts.highlight === i + 1;
+  const show = Math.min(units, resolvePlaced(opts));
+  const prevShow = prev ? Math.min(units, resolvePlaced(prev)) : show;
+  const object = str(d.object, "pencil");
+  const isPencil = object === "✏️" || object === "✏" || /pencil/i.test(object);
+  const cell = 36;
+  const pad = 18;
+  const objLen = units * cell;
+  const width = pad * 2 + objLen + 8;
+  const showTotal = opts?.total === true || (!opts?.cueDriven && d.total === true);
+  const height = 120;
+  const objY = 16;
+  const objH = 22;
+  const parts: string[] = [];
+  if (isPencil) {
+    // Flat pencil, tip on the left at x=pad, exactly `units` clips long.
+    const tip = Math.min(cell * 0.8, objLen * 0.25);
+    const eraser = Math.min(cell * 0.55, objLen * 0.15);
+    const ferrule = Math.min(cell * 0.3, objLen * 0.08);
+    const bodyX = pad + tip;
+    const bodyEnd = pad + objLen - eraser - ferrule;
+    const mid = objY + objH / 2;
     parts.push(
-      `<rect x="${x}" y="48" width="${cell}" height="22" rx="6" fill="${active ? '#fbbf24' : '#e2e8f0'}" stroke="#334155" stroke-width="1.5"/>` +
-        `<path d="M ${x + 6} 54 Q ${x + cell / 2} 66 ${x + cell - 6} 54" fill="none" stroke="#64748b" stroke-width="2"/>`,
+      `<polygon points="${pad},${mid} ${bodyX},${objY} ${bodyX},${objY + objH}" fill="#f5d0a9" stroke="#92400e" stroke-width="1.2"/>` +
+        `<polygon points="${pad},${mid} ${pad + tip * 0.35},${mid - objH * 0.18} ${pad + tip * 0.35},${mid + objH * 0.18}" fill="#334155"/>` +
+        `<rect x="${bodyX}" y="${objY}" width="${bodyEnd - bodyX}" height="${objH}" fill="#facc15" stroke="#a16207" stroke-width="1.2"/>` +
+        `<line x1="${bodyX}" y1="${objY + objH / 3}" x2="${bodyEnd}" y2="${objY + objH / 3}" stroke="#ca8a04" stroke-width="1"/>` +
+        `<line x1="${bodyX}" y1="${objY + (2 * objH) / 3}" x2="${bodyEnd}" y2="${objY + (2 * objH) / 3}" stroke="#ca8a04" stroke-width="1"/>` +
+        `<rect x="${bodyEnd}" y="${objY - 1}" width="${ferrule}" height="${objH + 2}" fill="#cbd5e1" stroke="#64748b" stroke-width="1.2"/>` +
+        `<rect x="${bodyEnd + ferrule}" y="${objY - 1}" width="${eraser}" height="${objH + 2}" rx="4" fill="#f9a8d4" stroke="#be185d" stroke-width="1.2"/>`,
+    );
+  } else {
+    parts.push(
+      `<rect x="${pad}" y="${objY}" width="${objLen}" height="${objH}" rx="6" fill="#fde68a" stroke="#b45309" stroke-width="1.5"/>` +
+        `<text x="${pad + 6}" y="${objY + objH / 2}" dominant-baseline="central" font-size="14">${escapeXml(object)}</text>`,
+    );
+  }
+  // Start and end guides so the last clip visibly lines up with the object.
+  parts.push(
+    `<line x1="${pad}" y1="${objY - 4}" x2="${pad}" y2="${objY + objH + 34}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 3"/>` +
+      `<line x1="${pad + objLen}" y1="${objY - 4}" x2="${pad + objLen}" y2="${objY + objH + 34}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 3"/>`,
+  );
+  const clipY = objY + objH + 12;
+  const unit = str(d.unit, "📎");
+  const drawClip = unit === "📎" || /clip/i.test(unit);
+  for (let i = 0; i < show; i++) {
+    const x = pad + i * cell;
+    const isNew = !!prev && i >= prevShow;
+    const glyph = drawClip
+      ? `<path d="${paperClipPath(x, clipY, cell)}" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`
+      : `<rect x="${x + 1}" y="${clipY}" width="${cell - 2}" height="16" rx="3" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="1.5"/>`;
+    parts.push(
+      `<g${isNew ? motionAttr("mdm-slide", { dx: "0px", dy: "34px", dur: "400ms", delay: `${(i - prevShow) * 150}ms` }) : ""}>${glyph}</g>`,
     );
   }
   if (showTotal) {
+    const isNew = !!prev && prev.total !== true;
     parts.push(
-      `<text x="${width / 2}" y="${height - 10}" text-anchor="middle" font-size="14" font-weight="700">${show} paper clip${show === 1 ? "" : "s"}</text>`,
+      `<text x="${width / 2}" y="${height - 12}" text-anchor="middle" font-size="15" font-weight="800" fill="#0f172a"${isNew ? motionAttr("mdm-pop") : ""}>${show} ${escapeXml(unitName(d, show))}</text>`,
     );
   }
   return (
@@ -700,64 +922,68 @@ export function buildMeasureSvg(
   );
 }
 
-/** Tally marks; 5th crosses the group. Optional items row above. */
+/** Tally marks drawn one per word; each mark lights its item (K8). */
 export function buildTallySvg(
   d: Record<string, unknown>,
   opts?: { tally?: number | null; cueDriven?: boolean },
+  prev?: Prev<{ tally?: number | null }>,
 ): string {
   const totalItems = Math.max(
     0,
     Math.min(40, Math.trunc(num(d.count ?? d.marks ?? d.tally, 0))),
   );
-  const count = Math.max(
-    0,
-    Math.min(
-      40,
-      Math.trunc(
-        num(
-          opts?.tally ?? (opts?.cueDriven ? 0 : undefined) ?? totalItems,
-          opts?.cueDriven ? 0 : totalItems,
-        ),
+  const resolveCount = (o?: { tally?: number | null } | null) =>
+    Math.max(
+      0,
+      Math.min(
+        40,
+        Math.trunc(num(o?.tally ?? (opts?.cueDriven ? 0 : undefined) ?? totalItems, opts?.cueDriven ? 0 : totalItems)),
       ),
-    ),
-  );
+    );
+  const count = resolveCount(opts);
+  const prevCount = prev ? resolveCount(prev) : count;
   const item = str(d.item, "");
   const showItems = item.length > 0 && totalItems > 0;
-  const groups = Math.max(1, Math.ceil(Math.max(count, 1) / 5));
-  const groupW = 36;
-  const gap = 14;
+  const groupsTotal = Math.max(1, Math.ceil(Math.max(count, totalItems, 1) / 5));
+  const groupW = 40;
+  const gap = 16;
   const pad = 16;
+  const itemStep = 30;
   const width = Math.max(
-    pad * 2 + groups * (groupW + gap) - gap,
-    showItems ? pad * 2 + totalItems * 28 : 80,
+    pad * 2 + groupsTotal * (groupW + gap) - gap,
+    showItems ? pad * 2 + totalItems * itemStep : 80,
   );
-  const height = showItems ? 100 : 64;
+  const height = showItems ? 104 : 64;
   const parts: string[] = [];
   if (showItems) {
     for (let i = 0; i < totalItems; i++) {
-      const x = pad + i * 28;
-      const lit = i < count;
+      const x = pad + i * itemStep + itemStep / 2;
+      const on = i < count;
+      const isNew = on && !!prev && i >= prevCount;
       parts.push(
-        `<text x="${x}" y="28" font-size="22" opacity="${lit ? 1 : 0.35}">${escapeXml(item)}</text>`,
+        `<g opacity="${on ? 1 : 0.3}"${isNew ? motionAttr("mdm-pop") : ""}><text x="${x}" y="24" text-anchor="middle" dominant-baseline="central" font-size="22">${escapeXml(item)}</text></g>`,
       );
     }
   }
-  const tallyY0 = showItems ? 48 : 14;
-  const tallyY1 = showItems ? 84 : 50;
-  for (let g = 0; g < groups; g++) {
-    const start = g * 5;
-    const n = Math.min(5, Math.max(0, count - start));
-    if (n <= 0 && count === 0) break;
+  const y0 = showItems ? 50 : 14;
+  const y1 = showItems ? 88 : 52;
+  for (let m = 0; m < count; m++) {
+    const g = Math.floor(m / 5);
+    const k = m % 5;
     const ox = pad + g * (groupW + gap);
-    for (let i = 0; i < Math.min(n, 4); i++) {
-      const x = ox + i * 8;
+    const isNew = !!prev && m >= prevCount;
+    const anim = (len: number) =>
+      isNew ? motionAttr("mdm-draw", { len: len.toFixed(1), dur: "300ms", delay: `${(m - prevCount) * 150}ms` }) : "";
+    if (k < 4) {
+      const x = ox + 4 + k * 9;
       parts.push(
-        `<line x1="${x}" y1="${tallyY0}" x2="${x}" y2="${tallyY1}" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>`,
+        `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y1}" stroke="#0f172a" stroke-width="3" stroke-linecap="round"${anim(y1 - y0)}/>`,
       );
-    }
-    if (n >= 5) {
+    } else {
+      // Fifth mark goes diagonally across the first four.
+      const len = Math.hypot(36, y1 - y0 - 4);
       parts.push(
-        `<line x1="${ox - 2}" y1="${tallyY1 - 2}" x2="${ox + 30}" y2="${tallyY0 + 2}" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>`,
+        `<line x1="${ox - 2}" y1="${y1 - 2}" x2="${ox + 34}" y2="${y0 + 2}" stroke="#0f172a" stroke-width="3" stroke-linecap="round"${anim(len)}/>`,
       );
     }
   }
@@ -768,7 +994,7 @@ export function buildTallySvg(
   );
 }
 
-/** Pictograph rows of icons. */
+/** Pictograph rows; a grow cue changes only its own row (K9). */
 export function buildPictureGraphSvg(
   d: Record<string, unknown>,
   opts?: {
@@ -777,6 +1003,7 @@ export function buildPictureGraphSvg(
     rowCounts?: number[] | null;
     cueDriven?: boolean;
   },
+  prev?: Prev<{ grow?: [number, number] | null; fill?: number | null; rowCounts?: number[] | null }>,
 ): string {
   const rawRows = Array.isArray(d.rows)
     ? d.rows
@@ -788,44 +1015,56 @@ export function buildPictureGraphSvg(
         ];
   const defaultIcon = str(d.icon, "⭐");
   const startEmpty = d.start_empty === true || opts?.cueDriven === true;
+  const countsFor = (
+    o: { grow?: [number, number] | null; fill?: number | null; rowCounts?: number[] | null } | null | undefined,
+  ) =>
+    rawRows.map((row, idx) => {
+      const rec = asRecord(row);
+      let count = Math.max(0, Math.trunc(num(rec.count ?? rec.value, 0)));
+      if (startEmpty) count = 0;
+      if (Array.isArray(o?.rowCounts) && o!.rowCounts![idx] != null) {
+        count = Math.max(0, Math.trunc(o!.rowCounts![idx]!));
+      } else if (o?.grow) {
+        const raw = Number(o.grow[0]);
+        if (raw === idx || raw === idx + 1) count = Math.max(0, Math.trunc(o.grow[1]));
+      } else if (o?.fill != null && idx === 0) {
+        count = Math.max(0, Math.trunc(o.fill));
+      }
+      return count;
+    });
+  const counts = countsFor(opts);
+  const prevCounts = prev ? countsFor(prev) : counts;
   const rows = rawRows.map((row, idx) => {
     const rec = asRecord(row);
-    let count = Math.max(0, Math.trunc(num(rec.count ?? rec.value, 0)));
-    if (startEmpty) count = 0;
-    if (Array.isArray(opts?.rowCounts) && opts!.rowCounts![idx] != null) {
-      count = Math.max(0, Math.trunc(opts!.rowCounts![idx]!));
-    } else if (opts?.grow) {
-      const raw = Number(opts.grow[0]);
-      const zeroBased = raw === idx;
-      const oneBased = raw === idx + 1;
-      if (zeroBased || oneBased) {
-        count = Math.max(0, Math.trunc(opts.grow[1]));
-      }
-    } else if (opts?.fill != null && idx === 0) {
-      count = Math.max(0, Math.trunc(opts.fill));
-    }
     return {
       label: str(rec.label ?? rec.name, `Row ${idx + 1}`),
-      count,
+      final: Math.max(0, Math.trunc(num(rec.count ?? rec.value, 0))),
       icon: str(rec.icon, defaultIcon),
     };
   });
-  const maxCount = Math.max(1, ...rows.map((r) => r.count));
-  const rowH = 36;
+  // Width for the biggest row the graph will ever show (no rescaling as it grows).
+  const maxCount = Math.max(1, ...rows.map((r) => r.final), ...counts);
+  const rowH = 40;
   const pad = 12;
-  const labelW = 70;
-  const width = pad * 2 + labelW + maxCount * 28 + 8;
+  const labelW = 74;
+  const iconStep = 30;
+  const width = pad * 2 + labelW + maxCount * iconStep + 8;
   const height = pad * 2 + rows.length * rowH;
   const parts: string[] = [];
   rows.forEach((row, i) => {
-    const y = pad + i * rowH + rowH / 2;
+    const top = pad + i * rowH;
+    const y = top + rowH / 2;
     parts.push(
-      `<text x="${pad}" y="${y + 4}" font-size="13" font-weight="600" fill="#0f172a">${escapeXml(row.label)}</text>`,
+      `<rect x="${pad + labelW - 6}" y="${top + 3}" width="${width - pad * 2 - labelW + 6}" height="${rowH - 6}" rx="6" fill="${i % 2 ? "#f8fafc" : "#f1f5f9"}"/>` +
+        `<text x="${pad}" y="${y}" dominant-baseline="central" font-size="13" font-weight="600" fill="#0f172a">${escapeXml(row.label)}</text>`,
     );
-    for (let c = 0; c < row.count; c++) {
-      const x = pad + labelW + c * 28;
+    const n = counts[i] ?? 0;
+    const before = prevCounts[i] ?? 0;
+    for (let c = 0; c < n; c++) {
+      const x = pad + labelW + c * iconStep + iconStep / 2;
+      const isNew = !!prev && c >= before;
       parts.push(
-        `<text x="${x}" y="${y + 5}" font-size="20">${escapeXml(row.icon)}</text>`,
+        `<g${isNew ? motionAttr("mdm-pop", { delay: `${(c - before) * 140}ms` }) : ""}><text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="21">${escapeXml(row.icon)}</text></g>`,
       );
     }
   });
@@ -859,6 +1098,8 @@ export function buildFile3Svg(
   kind: string,
   diagram: Record<string, unknown>,
   cue?: File3CueOpts,
+  /** Previous cue state: changed parts animate in (inline live diagrams). */
+  prev?: File3CueOpts | null,
 ): string | null {
   const driven = cue?.cueDriven === true;
   switch (kind) {
@@ -866,52 +1107,52 @@ export function buildFile3Svg(
       return buildHundredChartSvg(diagram, {
         highlight: cue?.highlight,
         litCells: cue?.litCells,
-      });
+      }, prev);
     case "pattern":
       return buildPatternSvg(diagram, {
         show: cue?.show,
         core: cue?.core,
         cueDriven: driven,
-      });
+      }, prev);
     case "coins":
       return buildCoinsSvg(diagram, {
         fill: cue?.fill,
         total: cue?.total,
         cueDriven: driven,
-      });
+      }, prev);
     case "grid":
-      return buildGridSvg(diagram, { step: cue?.step, cueDriven: driven });
+      return buildGridSvg(diagram, { step: cue?.step, cueDriven: driven }, prev);
     case "share":
-      return buildShareSvg(diagram, { deal: cue?.deal, cueDriven: driven });
+      return buildShareSvg(diagram, { deal: cue?.deal, cueDriven: driven }, prev);
     case "fraction_model":
       return buildFractionModelSvg(diagram, {
         split: cue?.split,
         shade: cue?.shade,
         cueDriven: driven,
-      });
+      }, prev);
     case "shapes":
       return buildShapesSvg(diagram, {
         highlight: cue?.highlight,
         fold: cue?.fold,
         litSides: cue?.litSides,
         cueDriven: driven,
-      });
+      }, prev);
     case "measure":
       return buildMeasureSvg(diagram, {
         fill: cue?.fill,
         highlight: cue?.highlight,
         total: cue?.total,
         cueDriven: driven,
-      });
+      }, prev);
     case "tally":
-      return buildTallySvg(diagram, { tally: cue?.tally, cueDriven: driven });
+      return buildTallySvg(diagram, { tally: cue?.tally, cueDriven: driven }, prev);
     case "picture_graph":
       return buildPictureGraphSvg(diagram, {
         grow: cue?.grow,
         fill: cue?.fill,
         rowCounts: cue?.rowCounts,
         cueDriven: driven,
-      });
+      }, prev);
     default:
       return null;
   }

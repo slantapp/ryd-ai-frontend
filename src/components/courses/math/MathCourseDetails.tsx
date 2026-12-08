@@ -2325,7 +2325,7 @@ function MathCourseDetailsInner() {
                   <div className="flex min-h-0 flex-col gap-4">
                     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto sm:space-y-5">
                       <div className="rounded-2xl border border-primary/10 bg-white/90 p-4 shadow-sm sm:p-5">
-                        <RichBody text={currentLesson.body} />
+                        <RichBody text={currentLesson.body} stripStaffNotes />
                       </div>
                       {activeFormulaExample && (
                         <MathFormulaBoard
@@ -2357,7 +2357,7 @@ function MathCourseDetailsInner() {
                 ) : (
                   <>
                     <div className="rounded-2xl border border-primary/10 bg-white/90 p-4 shadow-sm sm:p-5">
-                      <RichBody text={currentLesson.body} />
+                      <RichBody text={currentLesson.body} stripStaffNotes />
                     </div>
                     {activeFormulaExample && (
                       <MathFormulaBoard

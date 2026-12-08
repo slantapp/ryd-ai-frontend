@@ -125,9 +125,11 @@ export function CountRowLive({
     // After join, keep the whole row bright until counting starts; then
     // fade not-yet-counted items exactly like a normal count_row.
     // M5 take-away: remaining items stay full colour when there is no count highlight.
+    // Screens that never count (take-away / match only) keep items full colour.
     const faded =
       !isLeaving &&
       !showTotal &&
+      cueState?.counting !== false &&
       !(takeAway > 0 && highlight == null) &&
       (joined
         ? highlight != null && n > highlight
@@ -186,7 +188,7 @@ export function CountRowLive({
                 !reducedMotion &&
                   !active &&
                   !isDropping &&
-                  "transition-[transform,opacity,filter] duration-300 ease-out",
+                  "transition-[transform,opacity,filter] duration-500 ease-out",
                 active && !reducedMotion && "animate-count-item-pop",
                 active && reducedMotion && "scale-125",
                 counted && !active && "scale-100",
@@ -210,7 +212,7 @@ export function CountRowLive({
                 className={cn(
                   "pointer-events-none absolute bottom-0 left-1/2 h-14 w-14 -translate-x-1/2 rounded-full sm:h-16 sm:w-16",
                   !reducedMotion &&
-                    "transition-[box-shadow,opacity] duration-300",
+                    "transition-[box-shadow,opacity] duration-500",
                   active &&
                     "shadow-[inset_0_0_0_3px_#f59e0b,0_0_0_4px_rgba(251,191,36,0.35)]",
                   counted &&

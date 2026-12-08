@@ -65,6 +65,12 @@ export type MathDiagramCueState = {
   matched?: boolean;
   /** Generic reset marker. */
   reset?: boolean;
+  /**
+   * Count-row: the screen counts items (highlight / total cues or count_along),
+   * so not-yet-counted items start faded. False = take-away / match only:
+   * items stay full colour (M5 P1/P3).
+   */
+  counting?: boolean;
 };
 
 const NUMBER_WORDS: Record<string, number> = {
@@ -245,7 +251,18 @@ export function applyCueAction(
   if (typeof action.split === "number") next.split = action.split;
   if (typeof action.shade === "number") next.shade = action.shade;
   if (typeof action.step === "number") next.step = action.step;
-  if (typeof action.tally === "number") next.tally = action.tally;
+  if (typeof action.tally === "number") {
+    next.tally = action.tally;
+  } else if (typeof prev.tally === "number") {
+    // Tally screens counted with count_along: each number word draws a mark (K8).
+    const n =
+      typeof action.fill === "number"
+        ? action.fill
+        : typeof action.highlight === "number"
+          ? action.highlight
+          : null;
+    if (n != null) next.tally = n;
+  }
   if (Array.isArray(action.grow) && action.grow.length >= 2) {
     const rawRow = Number(action.grow[0]);
     const value = Math.max(0, Number(action.grow[1]));
@@ -550,42 +567,38 @@ export function estimateSpeechMs(text: string): number {
 }
 
 /**
- * Map each cue to the global word index where its `say` finishes in `text`.
- * Used with avatar `onWord` / `globalWordIndex` so pictures track the voice clock.
+ * Map each cue to the global word index where its `say` *starts* in `text`.
+ * Used with avatar `onWord` / `globalWordIndex` so the picture moves when she
+ * begins the cue words (model step 4), not after the whole phrase finishes.
  * Returns -1 for cues that cannot be found in order.
  */
-export function mapCuesToWordEndIndices(
+export function mapCuesToWordStartIndices(
   text: string,
   cues: MathAvatarCue[],
 ): number[] {
+  // Same whitespace tokens the avatar reports in onWord (globalWordIndex).
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (!words.length || !cues.length) {
     return cues.map(() => -1);
   }
-  const lowerWords = words.map((w) => w.toLowerCase());
-  const ends: number[] = [];
+  const tokens = words.map(normalizeCueWord);
+  const starts: number[] = [];
   let searchFrom = 0;
   for (const cue of cues) {
-    const say = cue.say?.trim() ?? "";
-    if (!say) {
-      ends.push(-1);
-      continue;
-    }
-    const sayWords = say
-      .toLowerCase()
+    const sayWords = (cue.say?.trim() ?? "")
       .split(/\s+/)
-      .filter(Boolean)
-      .map((w) => w.replace(/[.,!?;:]+$/g, ""));
+      .map(normalizeCueWord)
+      .filter(Boolean);
     if (!sayWords.length) {
-      ends.push(-1);
+      starts.push(-1);
       continue;
     }
     let foundAt = -1;
-    for (let i = searchFrom; i <= lowerWords.length - sayWords.length; i++) {
+    for (let i = searchFrom; i <= tokens.length - sayWords.length; i++) {
       let ok = true;
       for (let j = 0; j < sayWords.length; j++) {
-        const token = lowerWords[i + j]!.replace(/[.,!?;:]+$/g, "");
-        if (token !== sayWords[j]) {
+        // Whole words only (E4): "ten" never matches "tens".
+        if (tokens[i + j] !== sayWords[j]) {
           ok = false;
           break;
         }
@@ -596,30 +609,59 @@ export function mapCuesToWordEndIndices(
       }
     }
     if (foundAt < 0) {
-      ends.push(-1);
+      starts.push(-1);
       continue;
     }
-    const endIndex = foundAt + sayWords.length - 1;
-    ends.push(endIndex);
-    searchFrom = endIndex + 1;
+    starts.push(foundAt);
+    searchFrom = foundAt + sayWords.length;
   }
-  return ends;
+  return starts;
+}
+
+/** Lower-case a word and drop punctuation/quotes at either end ("Ten," → "ten"). */
+export function normalizeCueWord(word: string): string {
+  return word
+    .toLowerCase()
+    .replace(/^[^\p{L}\p{N}$¢%]+|[^\p{L}\p{N}¢%]+$/gu, "");
+}
+
+/** @deprecated Prefer mapCuesToWordStartIndices — kept for older callers. */
+export function mapCuesToWordEndIndices(
+  text: string,
+  cues: MathAvatarCue[],
+): number[] {
+  const starts = mapCuesToWordStartIndices(text, cues);
+  if (!cues.length) return starts;
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const lowerWords = words.map((w) => w.toLowerCase());
+  return cues.map((cue, i) => {
+    const start = starts[i]!;
+    if (start < 0) return -1;
+    const sayWords = (cue.say?.trim() ?? "")
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!sayWords.length) return -1;
+    // Re-derive end from start + say length (clamped).
+    void lowerWords;
+    return start + sayWords.length - 1;
+  });
 }
 
 /**
- * Cue indices whose mapped word-end index is <= the latest spoken globalWordIndex.
+ * Cue indices whose mapped word-start index is <= the latest spoken globalWordIndex.
  */
 export function cueIndicesDueByWordIndex(
   spokenWordIndex: number,
-  cueWordEndIndices: readonly number[],
+  cueWordStartIndices: readonly number[],
   alreadyFired: ReadonlySet<number>,
 ): number[] {
-  if (spokenWordIndex < 0 || !cueWordEndIndices.length) return [];
+  if (spokenWordIndex < 0 || !cueWordStartIndices.length) return [];
   const due: number[] = [];
-  for (let i = 0; i < cueWordEndIndices.length; i++) {
-    const end = cueWordEndIndices[i]!;
-    if (end < 0) continue;
-    if (end > spokenWordIndex) break;
+  for (let i = 0; i < cueWordStartIndices.length; i++) {
+    const start = cueWordStartIndices[i]!;
+    if (start < 0) continue;
+    if (start > spokenWordIndex) break;
     if (!alreadyFired.has(i)) due.push(i);
   }
   return due;
@@ -902,5 +944,33 @@ export function initialCueState(
     label: null,
     time: null,
     tableRow: null,
+    counting:
+      diagram.count_along === true ||
+      cues.some(
+        (c) => typeof c.do?.highlight === "number" || c.do?.total === true,
+      ),
   };
+}
+
+/**
+ * Authoring guidance for exact sync: a cue that starts right after a pause
+ * (sentence start, comma, full stop…) lands on a pause measured in the audio,
+ * so the picture moves exactly as she starts the word. A cue that starts
+ * mid-phrase relies on finer in-phrase timing. Returns one message per such
+ * cue (empty = every cue sits on a pause).
+ */
+export function cueSyncWarnings(text: string, cues: MathAvatarCue[]): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const starts = mapCuesToWordStartIndices(text, cues);
+  const out: string[] = [];
+  starts.forEach((start, i) => {
+    if (start <= 0) return;
+    const before = words[start - 1] ?? "";
+    if (/[.,!?;:…—–-]["')\]]*$/.test(before)) return;
+    const say = cues[i]?.say?.trim() ?? "";
+    out.push(
+      `cue '${say}' starts mid-phrase (after '${before}'). For exact sync, start the cue right after a comma or full stop, or begin its 'say' earlier at a pause.`,
+    );
+  });
+  return out;
 }

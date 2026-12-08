@@ -36,6 +36,8 @@ type NarratorAvatarRef = PackageNarratorAvatarRef & {
 export type SpeakOptions = {
   show?: AvatarShowReplacement[];
   gesture?: NormalizedAvatarGesture | null;
+  /** Maths cues: word indices the avatar must start exactly on time. */
+  anchorWords?: number[];
 };
 
 export interface PreviewAvatarHandle {
@@ -232,7 +234,13 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
         setAwaitingSpeech(true);
         setSpokenWordIndex(-1);
         playAvatarGesture(avatarRef.current, utterance.gesture);
-        avatarRef.current!.speakText(utterance.text);
+        if (utterance.anchorWords?.length) {
+          avatarRef.current!.speakText(utterance.text, {
+            anchorWords: utterance.anchorWords,
+          });
+        } else {
+          avatarRef.current!.speakText(utterance.text);
+        }
       } catch (error) {
         console.warn("Error speaking text:", error);
         setAwaitingSpeech(false);
@@ -248,6 +256,9 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
         text,
         show: options?.show,
         gesture: options?.gesture ?? undefined,
+        ...(options?.anchorWords?.length
+          ? { anchorWords: options.anchorWords }
+          : {}),
       };
 
       // Queue when the 3D avatar is still loading or was remounted (stale ready flag).

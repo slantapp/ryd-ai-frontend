@@ -426,7 +426,7 @@ Use a built-in `diagram` on `display` or `question` beats, then move the picture
 
 #### `avatar.cues`
 
-Same idea as `avatar.show`: each cue fires when the live subtitle / spoken-so-far text reaches its `say` phrase.
+Each cue fires when her voice reaches the **first word** of its `say` phrase (the avatar reports every word as it is heard).
 
 ```json
 {
@@ -461,6 +461,18 @@ Rules:
 - Each `do` is an absolute state (`hop_to: 3`, `fill: 7`), not “one more step”.
 - Skip / early Continue applies every remaining cue so the final picture shows.
 - Markdown tables in `body` can use `{ "do": { "table_row": 1 } }` (1-based **data** rows — the first body row after the header is `1`).
+- Words match whole words, ignoring case and punctuation: `"Ten,"` matches “ten”, never “tens”.
+
+**Write cues for exact sync.** The picture moves on the *first* word of `say`, and timing is exact when that word comes right after a pause: the start of the line, a comma, or a full stop. The preview lists any cue that starts mid-phrase as a warning.
+
+| Instead of | Write |
+|---|---|
+| `"say": "next? Red."` (moves on “next?”) | `"say": "Red."` |
+| text “Now both sides are equal”, `"say": "both sides are equal"` | text “Now, both sides are equal”, or `"say": "Now both sides are equal"` |
+| text “A square has one, two…”, `"say": "one,"` | text “A square has sides. One, two…” |
+| text “Ten cubes snap together”, `"say": "snap together"` | text “Ten cubes. Snap them together.”, `"say": "Snap them together"` |
+
+Keep one picture change per phrase, and put the counting words in their own comma-separated list (“One, two, three.”). That is also how a teacher says it to a child.
 
 #### `count_along: true`
 

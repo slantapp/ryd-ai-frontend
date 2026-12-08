@@ -8,6 +8,7 @@ import {
   estimateSpeechMs,
   initialCueState,
   mapCuesToWordEndIndices,
+  mapCuesToWordStartIndices,
   planCuedSpeech,
   segmentTextByCues,
   validateCuesInSpokenOrder,
@@ -226,7 +227,7 @@ test("pattern and ten_frame before-states", () => {
   assert.equal(frame.fill, 7);
 });
 
-test("mapCuesToWordEndIndices lands on the last word of each say", () => {
+test("mapCuesToWordStartIndices lands on the first word of each say", () => {
   const text =
     "Let's count the apples together. One, two, three, four, five. There are five apples.";
   const cues = [
@@ -235,16 +236,18 @@ test("mapCuesToWordEndIndices lands on the last word of each say", () => {
     { say: "five.", do: { highlight: 5 } },
     { say: "There are five apples", do: { total: true } },
   ];
-  const ends = mapCuesToWordEndIndices(text, cues);
-  assert.deepEqual(ends, [5, 6, 9, 13]);
+  const starts = mapCuesToWordStartIndices(text, cues);
+  assert.deepEqual(starts, [5, 6, 9, 10]);
   assert.deepEqual(
-    cueIndicesDueByWordIndex(6, ends, new Set()),
+    cueIndicesDueByWordIndex(6, starts, new Set()),
     [0, 1],
   );
   assert.deepEqual(
-    cueIndicesDueByWordIndex(9, ends, new Set([0, 1])),
+    cueIndicesDueByWordIndex(9, starts, new Set([0, 1])),
     [2],
   );
+  // End helper still reports last word for compatibility.
+  assert.deepEqual(mapCuesToWordEndIndices(text, cues), [5, 6, 9, 13]);
 });
 
 test("planCuedSpeech keeps counting words in one smooth utterance", () => {

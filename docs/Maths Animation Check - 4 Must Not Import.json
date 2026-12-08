@@ -1,0 +1,91 @@
+{
+  "slug": "math-animation-check-must-not-import",
+  "schema_version": 2,
+  "curriculum": {
+    "title": "Maths Animation Check: 4 Must Not Import",
+    "category": "mathematics",
+    "language": "en",
+    "description": "A test file for staff. The importer must REFUSE it, because one cue's words are not in the avatar's text.",
+    "age": 6,
+    "class": "Grade 1",
+    "grade": 1,
+    "level": "Beginner",
+    "duration": "25",
+    "defaults": {
+      "avatar": {
+        "intro_template": "Let's begin: {{lesson_title}}.",
+        "continue_prompt": "Tap Continue.",
+        "correct_feedback": "Correct.",
+        "incorrect_feedback": "Not quite.",
+        "lesson_complete_template": "{{lesson_title}} is finished."
+      },
+      "advance": {
+        "pause_min_seconds": 1
+      },
+      "question_retry": {
+        "max": 0,
+        "on_exhausted": "continue"
+      }
+    },
+    "modules": [
+      {
+        "id": "module_01",
+        "title": "Importer Check",
+        "unlock": null,
+        "lessons": [
+          {
+            "id": "module_01__lesson_01",
+            "title": "Must Not Import",
+            "goal": "the importer must refuse a cue whose words she never says.",
+            "estimated_minutes": 4,
+            "flow": [
+              {
+                "id": "x1",
+                "type": "display",
+                "phase": "teach",
+                "title": "X1: Cue not in her words",
+                "body": "**X1 passes if:** the import fails with an error naming this screen and the cue 'four'.",
+                "speak_body": false,
+                "advance": "manual",
+                "avatar": {
+                  "timing": "with_display",
+                  "text": "Check X1. One, two, three.",
+                  "cues": [
+                    {
+                      "say": "One",
+                      "do": {
+                        "highlight": 1
+                      }
+                    },
+                    {
+                      "say": "four",
+                      "do": {
+                        "highlight": 4
+                      }
+                    }
+                  ]
+                },
+                "diagram": {
+                  "kind": "count_row",
+                  "item": "🍎",
+                  "count": 3,
+                  "alt": "Three apples"
+                }
+              },
+              {
+                "id": "bridge_next",
+                "type": "bridge",
+                "phase": "reflect",
+                "next": null,
+                "avatar": {
+                  "text": "That is the end of this check."
+                },
+                "advance": "manual"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

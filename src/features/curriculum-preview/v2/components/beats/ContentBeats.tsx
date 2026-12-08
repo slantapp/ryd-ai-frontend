@@ -43,10 +43,13 @@ export function DisplayBeatView({
   beat,
   cueState,
   cueDriven,
+  maths = false,
 }: {
   beat: DisplayBeat;
   cueState?: import("@/utils/mathCues").MathDiagramCueState | null;
   cueDriven?: boolean;
+  /** Maths course: staff QA notes are hidden from the body. */
+  maths?: boolean;
 }) {
   const meta = phaseMeta(beat.phase);
   const body = beat.body?.trim() ?? "";
@@ -67,7 +70,11 @@ export function DisplayBeatView({
         </div>
       ) : null}
       {body ? (
-        <RichBody text={body} highlightRow={cueState?.tableRow ?? null} />
+        <RichBody
+          text={body}
+          highlightRow={cueState?.tableRow ?? null}
+          stripStaffNotes={maths}
+        />
       ) : null}
     </Panel>
   );

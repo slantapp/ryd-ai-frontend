@@ -7,6 +7,11 @@ export type SpeechUtterance = {
   text: string;
   show?: AvatarShowReplacement[];
   gesture?: NormalizedAvatarGesture;
+  /**
+   * Maths picture cues: word indices that must start exactly on time. The
+   * avatar builds those phrases from pieces split at these words.
+   */
+  anchorWords?: number[];
 };
 
 export type SpeechPart =

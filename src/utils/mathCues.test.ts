@@ -3,9 +3,11 @@ import test from "node:test";
 import {
   applyCueAction,
   buildCountAlongCues,
+  cueIndicesDueByWordIndex,
   cueIndicesDueInSpoken,
   estimateSpeechMs,
   initialCueState,
+  mapCuesToWordEndIndices,
   planCuedSpeech,
   segmentTextByCues,
   validateCuesInSpokenOrder,
@@ -169,6 +171,80 @@ test("validateCuesInSpokenOrder refuses cues not in text in order (T11)", () => 
   ]);
   assert.ok(bad.length >= 1);
   assert.match(bad[0]!, /four/i);
+});
+
+test("E4 cue 'Ten' does not match inside 'tens'", () => {
+  const cues = [{ say: "Ten", do: { highlight: 10 } }];
+  assert.deepEqual(
+    cueIndicesDueInSpoken("Count by tens. Ten, twenty", cues, new Set()),
+    [0],
+  );
+  // Before the whole word "Ten", nothing fires.
+  assert.deepEqual(
+    cueIndicesDueInSpoken("Count by tens.", cues, new Set()),
+    [],
+  );
+});
+
+test("add is absolute fill for coins/measure", () => {
+  let state = initialCueState({ kind: "coins" });
+  assert.equal(state.fill, 0);
+  state = applyCueAction(state, { add: 1 });
+  assert.equal(state.fill, 1);
+  state = applyCueAction(state, { add: 2 });
+  assert.equal(state.fill, 2);
+  state = applyCueAction(state, { add: 4 });
+  assert.equal(state.fill, 4);
+});
+
+test("picture_graph grow accumulates rows (0-based)", () => {
+  let state = initialCueState({
+    kind: "picture_graph",
+    rows: [{ label: "Cats" }, { label: "Dogs" }],
+  });
+  assert.deepEqual(state.rowCounts, [0, 0]);
+  state = applyCueAction(state, { grow: [0, 3] });
+  assert.deepEqual(state.rowCounts, [3, 0]);
+  state = applyCueAction(state, { grow: [1, 5] });
+  assert.deepEqual(state.rowCounts, [3, 5]);
+});
+
+test("pattern and ten_frame before-states", () => {
+  const pattern = initialCueState({ kind: "pattern", start: 4, core: 2 }, [
+    { say: "Red", do: { show: 5 } },
+  ]);
+  assert.equal(pattern.show, 4);
+  assert.equal(pattern.core, false);
+
+  const frame = initialCueState(
+    { kind: "ten_frame", filled: 7 },
+    [
+      { say: "Eight", do: { fill: 8 } },
+      { say: "nine", do: { fill: 9 } },
+    ],
+  );
+  assert.equal(frame.fill, 7);
+});
+
+test("mapCuesToWordEndIndices lands on the last word of each say", () => {
+  const text =
+    "Let's count the apples together. One, two, three, four, five. There are five apples.";
+  const cues = [
+    { say: "One", do: { highlight: 1 } },
+    { say: "two", do: { highlight: 2 } },
+    { say: "five.", do: { highlight: 5 } },
+    { say: "There are five apples", do: { total: true } },
+  ];
+  const ends = mapCuesToWordEndIndices(text, cues);
+  assert.deepEqual(ends, [5, 6, 9, 13]);
+  assert.deepEqual(
+    cueIndicesDueByWordIndex(6, ends, new Set()),
+    [0, 1],
+  );
+  assert.deepEqual(
+    cueIndicesDueByWordIndex(9, ends, new Set([0, 1])),
+    [2],
+  );
 });
 
 test("planCuedSpeech keeps counting words in one smooth utterance", () => {

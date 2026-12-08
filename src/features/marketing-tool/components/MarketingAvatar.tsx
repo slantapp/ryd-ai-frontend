@@ -1,5 +1,5 @@
 import { useRef, useMemo, useCallback, useState } from "react";
-import NarratorAvatar, { type NarratorAvatarRef } from "@thattobi/narrator-avatar";
+import NarratorAvatar, { type NarratorAvatarRef } from "@thattobii/narrator-avatar";
 import { Volume2 } from "lucide-react";
 import type { InstructorType } from "../types";
 

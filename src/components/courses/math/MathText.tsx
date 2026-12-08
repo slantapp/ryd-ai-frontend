@@ -45,20 +45,42 @@ function renderKatexHtml(
   }
 }
 
+/** Protect `$1.50` / `$2` style money so paired `$…$` math does not swallow it (M2). */
+function protectMoneyDollars(text: string): {
+  text: string;
+  restore: (s: string) => string;
+} {
+  const held: string[] = [];
+  const protectedText = text.replace(
+    /\$(\d+(?:\.\d+)?)/g,
+    (m) => {
+      const i = held.length;
+      held.push(m);
+      return `\uE000${i}\uE001`;
+    },
+  );
+  return {
+    text: protectedText,
+    restore: (s: string) =>
+      s.replace(/\uE000(\d+)\uE001/g, (_m, i: string) => held[Number(i)] ?? ""),
+  };
+}
+
 function renderMarkedProse(text: string, className?: string) {
   const parts: Array<{ type: "text" | "math"; value: string }> = [];
+  const { text: safe, restore } = protectMoneyDollars(text);
   const re = /\$([^$\n]+)\$/g;
   let last = 0;
   let match: RegExpExecArray | null;
-  while ((match = re.exec(text)) !== null) {
+  while ((match = re.exec(safe)) !== null) {
     if (match.index > last) {
-      parts.push({ type: "text", value: text.slice(last, match.index) });
+      parts.push({ type: "text", value: restore(safe.slice(last, match.index)) });
     }
-    parts.push({ type: "math", value: match[1] });
+    parts.push({ type: "math", value: restore(match[1]!) });
     last = match.index + match[0].length;
   }
-  if (last < text.length) {
-    parts.push({ type: "text", value: text.slice(last) });
+  if (last < safe.length) {
+    parts.push({ type: "text", value: restore(safe.slice(last)) });
   }
 
   return (

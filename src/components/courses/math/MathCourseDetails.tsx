@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useLocation } from "react-router-dom";
 import Split from "react-split";
-import NarratorAvatar, { type NarratorAvatarRef } from "@thattobi/narrator-avatar";
+import NarratorAvatar, { type NarratorAvatarRef } from "@thattobii/narrator-avatar";
 import { Calculator, CheckCircle2, Mic, Pause, Play, RotateCcw, Volume2, XCircle } from "lucide-react";
 import {
   type Question,

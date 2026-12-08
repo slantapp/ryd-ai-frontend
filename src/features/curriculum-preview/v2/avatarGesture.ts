@@ -1,4 +1,4 @@
-import type { TeachingGestureName } from "@thattobi/narrator-avatar";
+import type { TeachingGestureName } from "@thattobii/narrator-avatar";
 
 /** TalkingHead's rig-safe hand poses. */
 export const AVATAR_HAND_GESTURE_NAMES = [

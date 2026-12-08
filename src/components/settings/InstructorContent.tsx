@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from "react";
-import NarratorAvatar, { type NarratorAvatarRef } from "@thattobi/narrator-avatar";
+import NarratorAvatar, { type NarratorAvatarRef } from "@thattobii/narrator-avatar";
 import {
   useInstructorStore,
   INSTRUCTORS,

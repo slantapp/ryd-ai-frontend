@@ -98,7 +98,8 @@ export default function MathDiagram({
     }
     if (diagram.kind === "ten_frame") {
       return diagramToDataUrl(diagram, {
-        fill: cueState?.fill ?? 0,
+        fill: cueState?.fill ?? (cueDriven ? 0 : null),
+        cueDriven,
       });
     }
     if (diagram.kind === "clock") {
@@ -143,14 +144,16 @@ export default function MathDiagram({
       tens: cueState?.tens ?? null,
       ones: cueState?.ones ?? null,
       litCells: cueState?.litCells ?? null,
+      litSides: cueState?.litSides ?? null,
       show: cueState?.show ?? null,
       core: cueState?.core ?? null,
       deal: cueState?.deal ?? null,
       split: cueState?.split ?? null,
       shade: cueState?.shade ?? null,
       step: cueState?.step ?? null,
-      tally: cueState?.tally ?? null,
+      tally: cueState?.tally ?? cueState?.fill ?? cueState?.highlight ?? null,
       grow: cueState?.grow ?? null,
+      rowCounts: cueState?.rowCounts ?? null,
       fold: cueState?.fold ?? null,
       joined: cueState?.joined ?? null,
       matched: cueState?.matched ?? null,

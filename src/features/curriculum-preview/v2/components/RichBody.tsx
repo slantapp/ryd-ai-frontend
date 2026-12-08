@@ -233,23 +233,42 @@ function splitTableRow(line: string): string[] {
   return trimmed.split("|").map((c) => c.trim());
 }
 
+function protectMoneyDollars(text: string): {
+  text: string;
+  restore: (s: string) => string;
+} {
+  const held: string[] = [];
+  const protectedText = text.replace(/\$(\d+(?:\.\d+)?)/g, (m) => {
+    const i = held.length;
+    held.push(m);
+    return `\uE000${i}\uE001`;
+  });
+  return {
+    text: protectedText,
+    restore: (s: string) =>
+      s.replace(/\uE000(\d+)\uE001/g, (_m, i: string) => held[Number(i)] ?? ""),
+  };
+}
+
 function renderInline(text: string): ReactNode[] {
   const parts: ReactNode[] = [];
   // Keep spaces around bold; do not trim match interiors away from neighbors.
+  // M2: protect `$1.50` / `$2` before `$…$` math islands.
+  const { text: safe, restore } = protectMoneyDollars(text);
   const re = /(\*\*[^*]+\*\*|`[^`]+`|\$[^$\n]+\$)/g;
   let last = 0;
   let match: RegExpExecArray | null;
   let key = 0;
 
-  while ((match = re.exec(text)) !== null) {
+  while ((match = re.exec(safe)) !== null) {
     if (match.index > last) {
       parts.push(
         <MathText key={key++} mode="marked">
-          {text.slice(last, match.index)}
+          {restore(safe.slice(last, match.index))}
         </MathText>,
       );
     }
-    const token = match[0];
+    const token = restore(match[0]);
     if (token.startsWith("**")) {
       parts.push(
         <strong key={key++} className="font-bold text-slate-900">
@@ -272,12 +291,12 @@ function renderInline(text: string): ReactNode[] {
         </MathText>,
       );
     }
-    last = match.index + token.length;
+    last = match.index + match[0].length;
   }
-  if (last < text.length) {
+  if (last < safe.length) {
     parts.push(
       <MathText key={key++} mode="marked">
-        {text.slice(last)}
+        {restore(safe.slice(last))}
       </MathText>,
     );
   }

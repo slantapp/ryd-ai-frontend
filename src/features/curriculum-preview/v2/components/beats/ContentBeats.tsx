@@ -43,17 +43,13 @@ export function DisplayBeatView({
   beat,
   cueState,
   cueDriven,
-  compactBody = false,
 }: {
   beat: DisplayBeat;
   cueState?: import("@/utils/mathCues").MathDiagramCueState | null;
   cueDriven?: boolean;
-  /** T3: tighter spacing so picture + caption + Continue fit one screen. */
-  compactBody?: boolean;
 }) {
   const meta = phaseMeta(beat.phase);
   const body = beat.body?.trim() ?? "";
-  const longBody = body.length > 160;
   return (
     <Panel label={meta?.label ?? "Learn"}>
       {beat.title && (
@@ -71,18 +67,7 @@ export function DisplayBeatView({
         </div>
       ) : null}
       {body ? (
-        compactBody && longBody ? (
-          <details className="group text-sm text-slate-700">
-            <summary className="cursor-pointer font-medium text-primary">
-              More
-            </summary>
-            <div className="mt-2">
-              <RichBody text={body} highlightRow={cueState?.tableRow ?? null} />
-            </div>
-          </details>
-        ) : (
-          <RichBody text={body} highlightRow={cueState?.tableRow ?? null} />
-        )
+        <RichBody text={body} highlightRow={cueState?.tableRow ?? null} />
       ) : null}
     </Panel>
   );

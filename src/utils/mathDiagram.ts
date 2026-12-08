@@ -48,9 +48,10 @@ export type MathDiagramCountRow = {
   item?: string;
   /** Total items. Optional when `groups`×`per_group` or `rows`×`cols` is given. */
   count?: number;
-  groups?: number;
+  groups?: number | number[];
   per_group?: number;
-  rows?: number;
+  /** Two-row compare (match) or grid: number of rows, or array of `{ item, count }`. */
+  rows?: number | Array<{ item?: string; count?: number }>;
   cols?: number;
   alt?: string;
   count_along?: boolean;
@@ -617,7 +618,9 @@ export function diagramToDataUrl(
     step?: number | null;
     tally?: number | null;
     grow?: [number, number] | null;
+    rowCounts?: number[] | null;
     fold?: boolean | null;
+    litSides?: number[] | null;
     joined?: boolean | null;
     matched?: boolean | null;
   },
@@ -677,15 +680,18 @@ export function diagramToDataUrl(
       highlight: cue?.highlight,
       total: cue?.total,
       litCells: cue?.litCells,
+      litSides: cue?.litSides,
       show: cue?.show,
       core: cue?.core,
       deal: cue?.deal,
       split: cue?.split,
       shade: cue?.shade,
       step: cue?.step,
-      tally: cue?.tally,
+      tally: cue?.tally ?? cue?.fill ?? cue?.highlight,
       grow: cue?.grow,
+      rowCounts: cue?.rowCounts,
       fold: cue?.fold,
+      cueDriven: cue?.cueDriven === true,
     };
     return file3ToDataUrl(
       diagram.kind,

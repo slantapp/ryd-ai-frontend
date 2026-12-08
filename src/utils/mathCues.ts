@@ -49,10 +49,16 @@ export type MathDiagramCueState = {
   step?: number | null;
   /** Tally marks drawn. */
   tally?: number | null;
-  /** Picture/bar graph grow [row, value]. */
+  /** Picture/bar graph grow [row, value] (latest cue). */
   grow?: [number, number] | null;
+  /** Accumulated pictograph row counts (0-based). */
+  rowCounts?: number[] | null;
+  /** `0` = grow rows are 0-based; `1` = 1-based. */
+  growIndexBase?: 0 | 1 | null;
   /** Shapes fold line. */
   fold?: boolean;
+  /** Sides that stay lit on shapes (1-based). */
+  litSides?: number[];
   /** Count-row two groups slide together. */
   joined?: boolean;
   /** Count-row two rows paired. */
@@ -128,7 +134,10 @@ export function applyCueAction(
       step: null,
       tally: null,
       grow: null,
+      rowCounts: [],
+      growIndexBase: null,
       fold: false,
+      litSides: [],
       joined: false,
       matched: false,
     };
@@ -140,6 +149,10 @@ export function applyCueAction(
     const lit = new Set(next.litCells ?? []);
     lit.add(action.highlight);
     next.litCells = [...lit].sort((a, b) => a - b);
+    // Shapes: sides stay lit as she counts around.
+    const sides = new Set(next.litSides ?? []);
+    sides.add(action.highlight);
+    next.litSides = [...sides].sort((a, b) => a - b);
   }
   if (typeof action.hop_to === "number") {
     next.hopTo = action.hop_to;
@@ -154,14 +167,10 @@ export function applyCueAction(
   if (typeof action.mark === "number") next.hopTo = action.mark;
   if (typeof action.fill === "number") next.fill = action.fill;
   if (typeof action.add === "number") {
-    const base =
-      typeof next.fill === "number"
-        ? next.fill
-        : typeof next.highlight === "number"
-          ? next.highlight
-          : 0;
-    next.fill = base + Number(action.add);
-    next.highlight = next.fill;
+    // Absolute: show the first k coins/clips (Fix Test D14/D19 use add: 1..n).
+    const k = Math.max(0, Number(action.add));
+    next.fill = k;
+    next.highlight = k;
   }
   if (typeof action.take_away === "number") {
     // Absolute: k items have gone (count_row drops the last k). Do not rewrite
@@ -238,7 +247,21 @@ export function applyCueAction(
   if (typeof action.step === "number") next.step = action.step;
   if (typeof action.tally === "number") next.tally = action.tally;
   if (Array.isArray(action.grow) && action.grow.length >= 2) {
-    next.grow = [Number(action.grow[0]), Number(action.grow[1])];
+    const rawRow = Number(action.grow[0]);
+    const value = Math.max(0, Number(action.grow[1]));
+    next.grow = [rawRow, value];
+    let base = next.growIndexBase ?? null;
+    if (base == null) {
+      base = rawRow === 0 ? 0 : 1;
+    }
+    next.growIndexBase = base;
+    const idx = base === 0 ? rawRow : rawRow - 1;
+    if (idx >= 0) {
+      const rows = [...(next.rowCounts ?? [])];
+      while (rows.length <= idx) rows.push(0);
+      rows[idx] = value;
+      next.rowCounts = rows;
+    }
   }
   if (action.fold === true) next.fold = true;
   if (action.join === true) next.joined = true;
@@ -303,24 +326,27 @@ function findSayInSpoken(
   needle: string,
   searchFrom: number,
 ): { at: number; matchedLen: number } {
-  let at = lower.indexOf(needle, searchFrom);
-  let matchedLen = needle.length;
-  if (at < 0) {
-    const stripped = needle.replace(/[.,!?;:]+$/g, "").trim();
-    if (stripped && stripped !== needle) {
-      at = lower.indexOf(stripped, searchFrom);
-      matchedLen = stripped.length;
+  const tryMatch = (n: string): { at: number; matchedLen: number } => {
+    let from = searchFrom;
+    while (from <= lower.length) {
+      const at = lower.indexOf(n, from);
+      if (at < 0) return { at: -1, matchedLen: 0 };
+      const prev = at > 0 ? lower[at - 1] : "";
+      const next = lower[at + n.length] ?? "";
+      // Whole-word only (E4): reject "ten" inside "tens" / "seventeen".
+      const prevOk = !prev || !/[a-z0-9]/i.test(prev);
+      const nextOk = !next || !/[a-z0-9]/i.test(next);
+      if (prevOk && nextOk) return { at, matchedLen: n.length };
+      from = at + 1;
     }
-  }
-  // Word-boundary friendly: allow match when cue is a prefix of a longer token
-  // only if followed by space/punct/end (already indexOf). Reject mid-word.
-  if (at >= 0 && at > 0) {
-    const prev = lower[at - 1];
-    if (prev && /[a-z0-9]/i.test(prev)) {
-      return { at: -1, matchedLen: 0 };
-    }
-  }
-  return { at, matchedLen };
+    return { at: -1, matchedLen: 0 };
+  };
+
+  const direct = tryMatch(needle);
+  if (direct.at >= 0) return direct;
+  const stripped = needle.replace(/[.,!?;:]+$/g, "").trim();
+  if (stripped && stripped !== needle) return tryMatch(stripped);
+  return { at: -1, matchedLen: 0 };
 }
 
 /**
@@ -524,6 +550,82 @@ export function estimateSpeechMs(text: string): number {
 }
 
 /**
+ * Map each cue to the global word index where its `say` finishes in `text`.
+ * Used with avatar `onWord` / `globalWordIndex` so pictures track the voice clock.
+ * Returns -1 for cues that cannot be found in order.
+ */
+export function mapCuesToWordEndIndices(
+  text: string,
+  cues: MathAvatarCue[],
+): number[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (!words.length || !cues.length) {
+    return cues.map(() => -1);
+  }
+  const lowerWords = words.map((w) => w.toLowerCase());
+  const ends: number[] = [];
+  let searchFrom = 0;
+  for (const cue of cues) {
+    const say = cue.say?.trim() ?? "";
+    if (!say) {
+      ends.push(-1);
+      continue;
+    }
+    const sayWords = say
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => w.replace(/[.,!?;:]+$/g, ""));
+    if (!sayWords.length) {
+      ends.push(-1);
+      continue;
+    }
+    let foundAt = -1;
+    for (let i = searchFrom; i <= lowerWords.length - sayWords.length; i++) {
+      let ok = true;
+      for (let j = 0; j < sayWords.length; j++) {
+        const token = lowerWords[i + j]!.replace(/[.,!?;:]+$/g, "");
+        if (token !== sayWords[j]) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) {
+        foundAt = i;
+        break;
+      }
+    }
+    if (foundAt < 0) {
+      ends.push(-1);
+      continue;
+    }
+    const endIndex = foundAt + sayWords.length - 1;
+    ends.push(endIndex);
+    searchFrom = endIndex + 1;
+  }
+  return ends;
+}
+
+/**
+ * Cue indices whose mapped word-end index is <= the latest spoken globalWordIndex.
+ */
+export function cueIndicesDueByWordIndex(
+  spokenWordIndex: number,
+  cueWordEndIndices: readonly number[],
+  alreadyFired: ReadonlySet<number>,
+): number[] {
+  if (spokenWordIndex < 0 || !cueWordEndIndices.length) return [];
+  const due: number[] = [];
+  for (let i = 0; i < cueWordEndIndices.length; i++) {
+    const end = cueWordEndIndices[i]!;
+    if (end < 0) continue;
+    if (end > spokenWordIndex) break;
+    if (!alreadyFired.has(i)) due.push(i);
+  }
+  return due;
+}
+
+/**
  * Validate that each cue `say` appears in spoken text in order.
  * Returns error messages (empty = ok).
  */
@@ -571,6 +673,14 @@ export function initialCueState(
     tip?: unknown;
     tens?: unknown;
     ones?: unknown;
+    start?: unknown;
+    start_empty?: unknown;
+    count_along?: unknown;
+    rows?: unknown;
+    items?: unknown;
+    parts?: unknown;
+    split?: unknown;
+    core?: unknown;
   },
   cues: MathAvatarCue[] = [],
 ): MathDiagramCueState {
@@ -653,6 +763,136 @@ export function initialCueState(
       tableRow: null,
     };
   }
+
+  // F2: without count_along, `filled` is the starting count (P6).
+  if (diagram.kind === "ten_frame") {
+    const authored = Number(diagram.filled);
+    const startFill =
+      diagram.count_along === true
+        ? 0
+        : Number.isFinite(authored) && authored > 0
+          ? Math.trunc(authored)
+          : 0;
+    return {
+      highlight: null,
+      hopTo: null,
+      hopsDone: 0,
+      fill: startFill,
+      total: false,
+      label: null,
+      time: null,
+      tableRow: null,
+    };
+  }
+
+  if (diagram.kind === "pattern") {
+    const startShow =
+      typeof diagram.start === "number" && Number.isFinite(diagram.start)
+        ? Math.max(0, Math.trunc(diagram.start))
+        : 0;
+    return {
+      highlight: null,
+      hopTo: null,
+      hopsDone: 0,
+      fill: null,
+      show: startShow,
+      core: false,
+      total: false,
+    };
+  }
+
+  if (diagram.kind === "coins" || diagram.kind === "measure") {
+    return {
+      highlight: null,
+      hopTo: null,
+      hopsDone: 0,
+      fill: 0,
+      total: false,
+    };
+  }
+
+  if (diagram.kind === "grid") {
+    return {
+      highlight: null,
+      hopTo: null,
+      hopsDone: 0,
+      fill: null,
+      step: 0,
+      total: false,
+    };
+  }
+
+  if (diagram.kind === "share") {
+    return {
+      highlight: null,
+      hopTo: null,
+      hopsDone: 0,
+      fill: null,
+      deal: 0,
+      total: false,
+    };
+  }
+
+  if (diagram.kind === "fraction_model") {
+    return {
+      highlight: null,
+      hopTo: null,
+      hopsDone: 0,
+      fill: null,
+      split: 1,
+      shade: 0,
+      total: false,
+    };
+  }
+
+  if (diagram.kind === "shapes") {
+    return {
+      highlight: null,
+      hopTo: null,
+      hopsDone: 0,
+      fill: null,
+      fold: false,
+      litSides: [],
+      total: false,
+    };
+  }
+
+  if (diagram.kind === "tally") {
+    return {
+      highlight: null,
+      hopTo: null,
+      hopsDone: 0,
+      fill: null,
+      tally: 0,
+      total: false,
+    };
+  }
+
+  if (diagram.kind === "picture_graph") {
+    const rowLen = Array.isArray(diagram.rows) ? diagram.rows.length : 0;
+    return {
+      highlight: null,
+      hopTo: null,
+      hopsDone: 0,
+      fill: null,
+      grow: null,
+      rowCounts: Array.from({ length: rowLen }, () => 0),
+      growIndexBase: null,
+      total: false,
+    };
+  }
+
+  if (diagram.kind === "hundred_chart") {
+    return {
+      highlight: null,
+      hopTo: null,
+      hopsDone: 0,
+      fill: null,
+      litCells: [],
+      total: false,
+    };
+  }
+
   return {
     highlight: null,
     hopTo: null,

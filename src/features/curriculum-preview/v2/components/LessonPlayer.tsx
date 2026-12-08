@@ -87,9 +87,10 @@ import {
 import {
   applyCueAction,
   buildCountAlongCues,
+  cueIndicesDueByWordIndex,
   cueIndicesDueInSpoken,
+  mapCuesToWordEndIndices,
   initialCueState,
-  planCuedSpeech,
   type MathAvatarCue,
   type MathDiagramCueState,
 } from "@/utils/mathCues";
@@ -156,9 +157,14 @@ interface LessonPlayerProps {
   currentSubtitle?: string;
   /**
    * Raw spoken-so-far from the avatar subtitle stream (before show swaps).
-   * Maths diagram cues fire from this — same timing as `avatar.show`.
+   * Fallback for maths diagram cues when word-index sync is unavailable.
    */
   spokenProgress?: string;
+  /**
+   * Latest global word index from avatar `onWord` (−1 = none).
+   * Preferred clock for maths diagram cues.
+   */
+  spokenWordIndex?: number;
   avatarSlot?: ReactNode;
   onLessonComplete: (lessonId: string) => void;
   onNextLesson: (preferredNextId?: string | null) => void;
@@ -218,6 +224,7 @@ export function LessonPlayer({
   onSkip,
   currentSubtitle,
   spokenProgress = "",
+  spokenWordIndex = -1,
   avatarSlot,
   onLessonComplete,
   onNextLesson,
@@ -280,6 +287,8 @@ export function LessonPlayer({
   const diagramCueBaseRef = useRef<Record<string, unknown>>({});
   /** Only match cues while the avatar cue-line is speaking (not title/body lead-ins). */
   const diagramCuesListeningRef = useRef(false);
+  /** Word-end indices for the active cue line (from mapCuesToWordEndIndices). */
+  const diagramCueWordEndsRef = useRef<number[] | null>(null);
   /** Mid-utterance cue timers (counting phrases spoken as one TTS call). */
   const diagramCueTimersRef = useRef<number[]>([]);
 
@@ -366,6 +375,7 @@ export function LessonPlayer({
     diagramCueFiredRef.current = new Set();
     diagramCueBaseRef.current = {};
     diagramCuesListeningRef.current = false;
+    diagramCueWordEndsRef.current = null;
     clearDiagramCueTimers();
     typed.reset();
   }, [clearDiagramCueTimers, typed]);
@@ -381,6 +391,7 @@ export function LessonPlayer({
       diagramCueFiredRef.current = new Set();
       diagramCueBaseRef.current = diagram ?? {};
       diagramCuesListeningRef.current = false;
+      diagramCueWordEndsRef.current = null;
       if (cues.length > 0) {
         setDiagramCueState(initialCueState(diagram ?? {}, cues));
       } else {
@@ -393,6 +404,7 @@ export function LessonPlayer({
   const applyRemainingDiagramCues = useCallback(() => {
     clearDiagramCueTimers();
     diagramCuesListeningRef.current = false;
+    diagramCueWordEndsRef.current = null;
     const cues = diagramCuesRef.current;
     if (!cues.length) return;
     let hasUnfired = false;
@@ -427,12 +439,26 @@ export function LessonPlayer({
     );
   }, []);
 
-  // Fallback: when not using piece-start mode, fire cues as spoken-so-far grows.
+  // Prefer avatar onWord index; fall back to caption spoken-so-far.
   // T5: while paused, freeze picture cues so they don't race ahead of voice.
   useEffect(() => {
     if (!isMathsCourse || !diagramCuesListeningRef.current || isPaused) return;
     const cues = diagramCuesRef.current;
-    if (!cues.length || !spokenProgress.trim()) return;
+    if (!cues.length) return;
+
+    const wordEnds = diagramCueWordEndsRef.current;
+    if (wordEnds?.length && spokenWordIndex >= 0) {
+      const due = cueIndicesDueByWordIndex(
+        spokenWordIndex,
+        wordEnds,
+        diagramCueFiredRef.current,
+      );
+      if (!due.length) return;
+      for (const i of due) fireDiagramCue(i);
+      return;
+    }
+
+    if (!spokenProgress.trim()) return;
     const due = cueIndicesDueInSpoken(
       spokenProgress,
       cues,
@@ -440,7 +466,13 @@ export function LessonPlayer({
     );
     if (!due.length) return;
     for (const i of due) fireDiagramCue(i);
-  }, [spokenProgress, isMathsCourse, fireDiagramCue, isPaused]);
+  }, [
+    spokenWordIndex,
+    spokenProgress,
+    isMathsCourse,
+    fireDiagramCue,
+    isPaused,
+  ]);
 
   const markBeatDone = useCallback((id: string) => {
     setCompletedBeatIds((prev) => {
@@ -572,9 +604,8 @@ export function LessonPlayer({
   );
 
   /**
-   * Speak avatar text smoothly (counting words stay one phrase).
-   * Picture cues follow the avatar's spoken-progress stream so highlights
-   * land with the word she is saying.
+   * Speak the full avatar line once. Picture cues follow avatar onWord
+   * (globalWordIndex); caption spoken-progress remains a fallback.
    */
   const speakAvatarWithCues = useCallback(
     (
@@ -594,27 +625,22 @@ export function LessonPlayer({
         return;
       }
 
-      const plan = planCuedSpeech(text, cues);
       clearDiagramCueTimers();
-      // Drive highlights from live spoken progress (same clock as her voice stream).
+      const prepared = prepareSpeechText(text, isMathsCourse);
+      diagramCueWordEndsRef.current = mapCuesToWordEndIndices(prepared, cues);
       diagramCuesListeningRef.current = true;
 
-      const run = (index: number) => {
-        if (index >= plan.length) {
+      speakThen(
+        prepared,
+        () => {
           diagramCuesListeningRef.current = false;
+          diagramCueWordEndsRef.current = null;
           applyRemainingDiagramCues();
           then();
-          return;
-        }
-        const utterance = plan[index]!;
-        const prepared = prepareSpeechText(utterance.text, isMathsCourse);
-        if (index === 0) {
-          speakThen(prepared, () => run(index + 1), show, gesture);
-        } else {
-          speakThen(prepared, () => run(index + 1));
-        }
-      };
-      run(0);
+        },
+        show,
+        gesture,
+      );
     },
     [
       applyRemainingDiagramCues,
@@ -995,6 +1021,19 @@ export function LessonPlayer({
     }
     setExtraFiles(example.files ?? {});
     setActiveFile("main");
+    // M6: draw immediately — don't leave a blank board while she talks.
+    if (pictureOnly) {
+      setResults([]);
+      setPreviewRefreshKey((key) => key + 1);
+      if (isWeb) {
+        setWebStdin(stdinForRun(example) ?? "");
+      } else {
+        void showExampleResult(example).then((token) => {
+          if (token !== exampleRunRef.current) return;
+          setResults([]);
+        });
+      }
+    }
 
     const explainAndFinish = () => {
       speakSequence(
@@ -1039,7 +1078,7 @@ export function LessonPlayer({
       ],
       () => {
         if (pictureOnly) {
-          runPicture();
+          explainAndFinish();
           return;
         }
         typed.type(example.code, example.typingSpeed ?? 40, () => {
@@ -1607,8 +1646,14 @@ export function LessonPlayer({
   const showFormulaPanel =
     !!beat &&
     (beat.type === "formula_demo" ||
-      (beat.type === "question" && beat.question.type === "formula_test") ||
-      pauseReviewingFormula);
+      (beat.type === "question" &&
+        beat.question.type === "formula_test" &&
+        !!beat.question.formula_example) ||
+      (pauseReviewingFormula &&
+        ((previousBeat?.type === "formula_demo" &&
+          !!previousBeat.formula_example) ||
+          (previousBeat?.type === "question" &&
+            !!previousBeat.question.formula_example))));
 
   const activeCodeExample =
     beat?.type === "code_demo"
@@ -2075,7 +2120,14 @@ export function LessonPlayer({
           : "Listen to your instructor, then continue when you're ready.";
 
   const taskText = (() => {
-    if (beat?.type === "question") return beat.question.question;
+    // B1: maths questions already show the prompt on the board — use her
+    // caption here instead of duplicating the question text.
+    if (beat?.type === "question") {
+      if (isMathsCourse) {
+        return currentSubtitle?.trim() || null;
+      }
+      return beat.question.question;
+    }
     if (beat?.type === "code_demo") {
       return "Watch the example, then you'll try it yourself.";
     }
@@ -2426,7 +2478,6 @@ export function LessonPlayer({
                         !!(beat.diagram as { count_along?: boolean } | undefined)
                           ?.count_along)
                     }
-                    compactBody={isMathsCourse}
                   />
                 )}
                 {beat?.type === "media" && (
@@ -2588,7 +2639,6 @@ export function LessonPlayer({
                   !!(beat.diagram as { count_along?: boolean } | undefined)
                     ?.count_along)
               }
-              compactBody={isMathsCourse}
             />
           )}
           {beat?.type === "media" && (

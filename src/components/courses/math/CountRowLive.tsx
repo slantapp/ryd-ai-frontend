@@ -105,7 +105,12 @@ export function CountRowLive({
       ? Math.trunc(diagram.cols)
       : null;
 
-  const renderItem = (n: number, key: string) => {
+  const renderItem = (
+    n: number,
+    key: string,
+    /** Counting on (D23): part of the first group, already counted as one unit. */
+    unit = false,
+  ) => {
     // Items leave from the end: for takeAway=2 on 5 items, 5 then 4 go.
     const removeRank =
       takeAway > 0 && n > count - takeAway ? count - n : -1; // 0 = leaves first
@@ -119,14 +124,16 @@ export function CountRowLive({
 
     const removed = isSettledGap || (reducedMotion && isLeaving);
     const active =
-      !showTotal && !isLeaving && highlight != null && n === highlight;
+      !unit && !showTotal && !isLeaving && highlight != null && n === highlight;
     const counted =
-      !isLeaving && (showTotal || (highlight != null && n <= highlight));
+      unit ||
+      (!isLeaving && (showTotal || (highlight != null && n <= highlight)));
     // After join, keep the whole row bright until counting starts; then
     // fade not-yet-counted items exactly like a normal count_row.
     // M5 take-away: remaining items stay full colour when there is no count highlight.
     // Screens that never count (take-away / match only) keep items full colour.
     const faded =
+      !unit &&
       !isLeaving &&
       !showTotal &&
       cueState?.counting !== false &&
@@ -144,14 +151,14 @@ export function CountRowLive({
           key={counted ? `badge-on-${n}` : `badge-off-${n}`}
           className={cn(
             "absolute -top-8 flex h-7 w-7 items-center justify-center rounded-full text-sm font-extrabold text-white shadow-sm",
-            counted
+            counted && !unit
               ? active
                 ? "bg-amber-500 ring-2 ring-amber-200"
                 : "bg-amber-400"
               : "opacity-0",
-            counted && !reducedMotion && "animate-count-badge-in",
+            counted && !unit && !reducedMotion && "animate-count-badge-in",
           )}
-          aria-hidden={!counted}
+          aria-hidden={!counted || unit}
         >
           {n}
         </span>
@@ -362,7 +369,7 @@ export function CountRowLive({
     ) : null;
 
   /** Same shelf + count pop/badge path used for plain rows and post-join counting. */
-  const renderCountShelf = (ns: number[]) => (
+  const renderCountShelf = (ns: number[], firstUnit: number[] = []) => (
     <div className="mx-auto flex w-full max-w-2xl flex-col items-center px-3 py-2 sm:py-3">
       <div
         className={cn(
@@ -380,6 +387,20 @@ export function CountRowLive({
           role="img"
           aria-label={diagram.alt || `A row of ${count} items`}
         >
+          {firstUnit.length ? (
+            // Counting on: the first group is "three" already — one badge.
+            <div className="relative flex items-end gap-x-3 rounded-2xl px-1 ring-2 ring-amber-300/80 sm:gap-x-5">
+              <span
+                className={cn(
+                  "absolute -top-9 left-1/2 flex h-7 min-w-7 -translate-x-1/2 items-center justify-center rounded-full bg-amber-400 px-2 text-sm font-extrabold text-white shadow-sm",
+                  !reducedMotion && "animate-count-badge-in",
+                )}
+              >
+                {firstUnit.length}
+              </span>
+              {firstUnit.map((n) => renderItem(n, `item-${n}`, true))}
+            </div>
+          ) : null}
           {ns.map((n) => renderItem(n, `item-${n}`))}
         </div>
       </div>
@@ -402,7 +423,10 @@ export function CountRowLive({
     const flat = groupLists.flat();
 
     if (joined) {
-      return renderCountShelf(flat);
+      // D23: count on from the first group — it is one unit with one badge,
+      // later items get their own numbers as she counts.
+      const first = groupLists[0] ?? [];
+      return renderCountShelf(flat.slice(first.length), first);
     }
 
     return (

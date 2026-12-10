@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import {
   LIVE_SVG_KINDS,
@@ -37,6 +37,31 @@ function prefersReducedMotion(): boolean {
 }
 
 type CueOpts = NonNullable<Parameters<typeof diagramToDataUrl>[1]>;
+
+/**
+ * Writes the live SVG only when its markup actually changes. React 19 re-applies
+ * dangerouslySetInnerHTML whenever the { __html } object is new, which restarted
+ * every CSS motion on each re-render (animations "replayed" on caption words).
+ * Markup comes only from our builders (authored text is escaped).
+ */
+function LiveSvgMarkup({ svg, label }: { svg: string; label: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const written = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || written.current === svg) return;
+    el.innerHTML = svg;
+    written.current = svg;
+  }, [svg]);
+  return (
+    <div
+      ref={ref}
+      role="img"
+      aria-label={label}
+      className="mx-auto w-full [&>svg]:mx-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-h-[min(50vh,18rem)] [&>svg]:w-full sm:[&>svg]:max-h-[min(50vh,20rem)]"
+    />
+  );
+}
 
 /** Diagram builder options for a cue state. */
 function cueOpts(
@@ -304,13 +329,7 @@ export default function MathDiagram({
     return (
       <figure className={cn("min-w-0", className)}>
         <div className="math-diagram-live relative overflow-visible rounded-lg border border-primary/10 bg-white p-1">
-          <div
-            role="img"
-            aria-label={diagramAlt(diagram)}
-            className="mx-auto w-full [&>svg]:mx-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-h-[min(50vh,18rem)] [&>svg]:w-full sm:[&>svg]:max-h-[min(50vh,20rem)]"
-            // Markup comes only from our builders (authored text is escaped).
-            dangerouslySetInnerHTML={{ __html: liveSvg.svg }}
-          />
+          <LiveSvgMarkup svg={liveSvg.svg} label={diagramAlt(diagram)} />
         </div>
         {caption}
       </figure>

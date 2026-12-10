@@ -295,7 +295,10 @@ export function applyCueAction(
 export function buildCountAlongCues(
   text: string,
   max = 20,
+  /** Diagram kind: on a number line every counted number is a hop (D8). */
+  kind?: string,
 ): MathAvatarCue[] {
+  const hopEveryNumber = kind === "number_line";
   const cues: MathAvatarCue[] = [];
   const re =
     /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)(?:\s+hops?)?\b/gi;
@@ -331,7 +334,10 @@ export function buildCountAlongCues(
     } else if (n !== nextCount) {
       continue;
     }
-    cues.push({ say: phrase, do: { highlight: n, fill: n } });
+    cues.push({
+      say: phrase,
+      do: hopEveryNumber ? { hop_to: n } : { highlight: n, fill: n },
+    });
     nextCount = n + 1;
     if (nextCount > max) break;
   }

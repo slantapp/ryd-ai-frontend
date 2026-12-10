@@ -25,6 +25,7 @@ export const BEGINNER_CODE_QUESTION_RETRY = 3;
 export function resolveQuestionRetry(
   beat: QuestionBeat,
   curriculum: CurriculumV2Data,
+  opts: { maths?: boolean } = {},
 ): { max: number; hint?: string; on_exhausted: "continue" } {
   const fromBeat = beat.retry;
   const fromDefaults = curriculum.defaults?.question_retry;
@@ -34,10 +35,15 @@ export function resolveQuestionRetry(
     ? BEGINNER_CODE_QUESTION_RETRY
     : DEFAULT_STUDENT_QUESTION_RETRY.max;
 
-  const max = Math.max(
-    0,
-    fromBeat?.max ?? fromDefaults?.max ?? fallback,
-  );
+  const authored = fromBeat?.max ?? fromDefaults?.max;
+  // Maths courses: an authored `max` counts retries AFTER the first try
+  // ("max": 1 = a hint and one more try), so the child always gets the hint
+  // before the answer. Returned `max` is wrong tries allowed in total.
+  // Coding courses keep `max` = total wrong tries, as documented.
+  const max =
+    opts.maths && typeof authored === "number"
+      ? Math.max(0, authored) + 1
+      : Math.max(0, authored ?? fallback);
 
   return {
     max,

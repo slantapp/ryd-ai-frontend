@@ -16,6 +16,8 @@ interface MultipleChoiceQuestionProps {
   disabled?: boolean;
   /** After submit, reveal which option was right/wrong. */
   isSubmitted?: boolean;
+  /** Options already tried and wrong: greyed out and not tappable (retry). */
+  triedWrong?: ReadonlySet<string>;
 }
 
 export default function MultipleChoiceQuestion({
@@ -24,6 +26,7 @@ export default function MultipleChoiceQuestion({
   onSelect,
   disabled = false,
   isSubmitted = false,
+  triedWrong,
 }: MultipleChoiceQuestionProps) {
   if (question.type !== "multiple_choice" || !question.options) {
     return null;
@@ -46,6 +49,7 @@ export default function MultipleChoiceQuestion({
         const showCorrect =
           isSubmitted && correctAnswer !== undefined && text === correctAnswer;
         const showIncorrect = isSubmitted && isSelected && !showCorrect;
+        const usedUp = !isSubmitted && !!triedWrong?.has(text);
 
         return (
           <button
@@ -54,12 +58,14 @@ export default function MultipleChoiceQuestion({
             role="radio"
             aria-checked={isSelected}
             onClick={() => onSelect(text)}
-            disabled={disabled}
+            disabled={disabled || usedUp}
+            aria-disabled={disabled || usedUp}
             className={cn(
               "group relative w-full min-w-0 rounded-xl border-2 p-3 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:p-4",
-              disabled
+              disabled || usedUp
                 ? "cursor-not-allowed"
                 : "hover:scale-[1.01] sm:hover:scale-[1.02]",
+              usedUp && "opacity-40 line-through decoration-2",
               showCorrect
                 ? "border-green-500 bg-green-50 text-green-900 shadow-sm"
                 : showIncorrect

@@ -19,6 +19,8 @@ interface NumberLinePlaceQuestionProps {
   isSubmitted?: boolean;
   isCorrect?: boolean | null;
   isSpeaking?: boolean;
+  /** Show the right answer and explanation (false while another try remains). */
+  revealAnswer?: boolean;
   onSubmit: (value: number) => void;
 }
 
@@ -28,6 +30,7 @@ export default function NumberLinePlaceQuestion({
   isSubmitted = false,
   isCorrect = null,
   isSpeaking = false,
+  revealAnswer = true,
   onSubmit,
 }: NumberLinePlaceQuestionProps) {
   const step = question.step && question.step > 0 ? question.step : 1;
@@ -133,10 +136,11 @@ export default function NumberLinePlaceQuestion({
             </p>
             {!isCorrect && (
               <p className="mt-1 text-xs text-rose-700 sm:text-sm">
-                Your answer: {selected ?? "—"} · Right answer: {question.answer}
+                Your answer: {selected ?? "—"}
+                {revealAnswer ? ` · Right answer: ${question.answer}` : ""}
               </p>
             )}
-            {question.explanation ? (
+            {question.explanation && (isCorrect || revealAnswer) ? (
               <p className="mt-1 text-xs text-gray-600 sm:text-sm">
                 {question.explanation}
               </p>

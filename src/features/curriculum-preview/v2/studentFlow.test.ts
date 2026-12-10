@@ -73,3 +73,15 @@ test("the second miss speaks what the program printed", () => {
     /IndentationError on line 2/,
   );
 });
+
+test("maths: authored retry.max counts retries after the first try (D11, D12)", () => {
+  const q = { ...beat("multiple_choice"), retry: { max: 1 } } as QuestionBeat;
+  // Two wrong tries allowed in total: the first gets the hint, the second reveals.
+  assert.equal(resolveQuestionRetry(q, curriculum(), { maths: true }).max, 2);
+  const zero = { ...beat("formula_test"), retry: { max: 0 } } as QuestionBeat;
+  assert.equal(resolveQuestionRetry(zero, curriculum(), { maths: true }).max, 1);
+  // Coding keeps the documented meaning (total wrong tries).
+  assert.equal(resolveQuestionRetry(q, curriculum()).max, 1);
+  // No authored max: same default as before.
+  assert.equal(resolveQuestionRetry(beat("multiple_choice"), curriculum(), { maths: true }).max, 2);
+});

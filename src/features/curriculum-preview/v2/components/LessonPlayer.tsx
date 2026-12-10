@@ -3442,6 +3442,7 @@ function QuestionPanel({
             <MathDiagram
               diagram={beat.diagram}
               cueState={diagramCueState}
+              compact={maths}
               cueDriven={
                 maths &&
                 (!!beat.avatar?.cues?.length ||
@@ -3452,6 +3453,7 @@ function QuestionPanel({
           {q.diagram ? (
             <MathDiagram
               diagram={q.diagram}
+              compact={maths}
               cueState={beat.diagram ? null : diagramCueState}
               cueDriven={
                 !beat.diagram &&
@@ -3505,6 +3507,7 @@ function QuestionPanel({
               disabled={isSubmitted || isSpeaking}
               isSubmitted={revealAnswer}
               triedWrong={triedWrong}
+              compact={maths}
             />
           )}
 

@@ -25,6 +25,8 @@ interface MathDiagramProps {
   cueState?: MathDiagramCueState | null;
   /** When true, diagrams start in the before-state and follow cues. */
   cueDriven?: boolean;
+  /** Smaller height cap (question screens), so the options stay in view. */
+  compact?: boolean;
 }
 
 const TIP_MS = 400;
@@ -44,7 +46,15 @@ type CueOpts = NonNullable<Parameters<typeof diagramToDataUrl>[1]>;
  * every CSS motion on each re-render (animations "replayed" on caption words).
  * Markup comes only from our builders (authored text is escaped).
  */
-function LiveSvgMarkup({ svg, label }: { svg: string; label: string }) {
+function LiveSvgMarkup({
+  svg,
+  label,
+  compact = false,
+}: {
+  svg: string;
+  label: string;
+  compact?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const written = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -58,7 +68,12 @@ function LiveSvgMarkup({ svg, label }: { svg: string; label: string }) {
       ref={ref}
       role="img"
       aria-label={label}
-      className="mx-auto w-full [&>svg]:mx-auto [&>svg]:block [&>svg]:h-auto [&>svg]:max-h-[min(50vh,18rem)] [&>svg]:w-full sm:[&>svg]:max-h-[min(50vh,20rem)]"
+      className={cn(
+        "mx-auto w-full [&>svg]:mx-auto [&>svg]:block [&>svg]:h-auto [&>svg]:w-full",
+        compact
+          ? "[&>svg]:max-h-[min(28vh,11rem)] sm:[&>svg]:max-h-[min(30vh,12rem)]"
+          : "[&>svg]:max-h-[min(50vh,18rem)] sm:[&>svg]:max-h-[min(50vh,20rem)]",
+      )}
     />
   );
 }
@@ -104,6 +119,7 @@ export default function MathDiagram({
   className,
   cueState = null,
   cueDriven = false,
+  compact = false,
 }: MathDiagramProps) {
   const valid = isMathDiagram(diagram);
   const reduced = prefersReducedMotion();
@@ -329,7 +345,11 @@ export default function MathDiagram({
     return (
       <figure className={cn("min-w-0", className)}>
         <div className="math-diagram-live relative overflow-visible rounded-lg border border-primary/10 bg-white p-1">
-          <LiveSvgMarkup svg={liveSvg.svg} label={diagramAlt(diagram)} />
+          <LiveSvgMarkup
+            svg={liveSvg.svg}
+            label={diagramAlt(diagram)}
+            compact={compact}
+          />
         </div>
         {caption}
       </figure>
@@ -367,7 +387,9 @@ export default function MathDiagram({
           alt={diagramAlt(diagram)}
           className={cn(
             "mx-auto w-full max-w-full object-contain",
-            "max-h-[min(50vh,18rem)] sm:max-h-[min(50vh,20rem)]",
+            compact
+              ? "max-h-[min(28vh,11rem)] sm:max-h-[min(30vh,12rem)]"
+              : "max-h-[min(50vh,18rem)] sm:max-h-[min(50vh,20rem)]",
             !reduced && "transition-opacity duration-200 ease-out",
           )}
         />

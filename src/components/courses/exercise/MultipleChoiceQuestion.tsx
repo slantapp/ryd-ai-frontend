@@ -18,6 +18,11 @@ interface MultipleChoiceQuestionProps {
   isSubmitted?: boolean;
   /** Options already tried and wrong: greyed out and not tappable (retry). */
   triedWrong?: ReadonlySet<string>;
+  /**
+   * Tighter layout so options fit on screen without scrolling: short text
+   * answers sit in a 2-column grid, with a little less padding.
+   */
+  compact?: boolean;
 }
 
 export default function MultipleChoiceQuestion({
@@ -27,6 +32,7 @@ export default function MultipleChoiceQuestion({
   disabled = false,
   isSubmitted = false,
   triedWrong,
+  compact = false,
 }: MultipleChoiceQuestionProps) {
   if (question.type !== "multiple_choice" || !question.options) {
     return null;
@@ -35,10 +41,24 @@ export default function MultipleChoiceQuestion({
   const options = normalizeMcOptions(question.options);
   const correctAnswer =
     typeof question.answer === "string" ? question.answer : undefined;
+  // Short text answers ("4", "10", "3 + 2") fit two per row.
+  const twoColumns =
+    compact &&
+    options.length >= 2 &&
+    options.every(
+      (o) => !mcOptionDiagram(o) && mcOptionText(o).trim().length <= 18,
+    );
 
   return (
     <div
-      className="mt-4 w-full min-w-0 space-y-2.5 sm:space-y-3"
+      className={cn(
+        "w-full min-w-0",
+        compact ? "mt-3" : "mt-4 space-y-2.5 sm:space-y-3",
+        compact &&
+          (twoColumns
+            ? "grid grid-cols-2 gap-2 sm:gap-2.5"
+            : "space-y-2 sm:space-y-2.5"),
+      )}
       role="radiogroup"
       aria-label="Answer choices"
     >
@@ -61,10 +81,13 @@ export default function MultipleChoiceQuestion({
             disabled={disabled || usedUp}
             aria-disabled={disabled || usedUp}
             className={cn(
-              "group relative w-full min-w-0 rounded-xl border-2 p-3 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:p-4",
+              "group relative w-full min-w-0 rounded-xl border-2 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+              compact ? "min-h-12 px-3 py-2.5 sm:px-4 sm:py-3" : "p-3 sm:p-4",
               disabled || usedUp
                 ? "cursor-not-allowed"
-                : "hover:scale-[1.01] sm:hover:scale-[1.02]",
+                : compact
+                  ? "hover:scale-[1.01]"
+                  : "hover:scale-[1.01] sm:hover:scale-[1.02]",
               usedUp && "opacity-40 line-through decoration-2",
               showCorrect
                 ? "border-green-500 bg-green-50 text-green-900 shadow-sm"

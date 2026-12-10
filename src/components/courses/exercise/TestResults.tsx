@@ -42,7 +42,56 @@ const SCROLL_KEYS = new Set([
  */
 type TurtleView = "scroll" | "fit";
 
-function useFitTurtleCanvas(enabled: boolean, view: TurtleView) {
+/** Drawn area of the turtle canvases (non-white pixels), or null if blank. */
+function turtleInkBox(target: HTMLElement): { x: number; y: number; w: number; h: number } | null {
+  const canvases = Array.from(target.querySelectorAll("canvas"));
+  if (!canvases.length) return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -1;
+  let maxY = -1;
+  for (const canvas of canvases) {
+    const W = canvas.width;
+    const H = canvas.height;
+    if (!W || !H) continue;
+    let data: Uint8ClampedArray;
+    try {
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) continue;
+      data = ctx.getImageData(0, 0, W, H).data;
+    } catch {
+      continue;
+    }
+    for (let y = 0; y < H; y += 2) {
+      for (let x = 0; x < W; x += 2) {
+        const i = (y * W + x) * 4;
+        if (data[i + 3]! < 24) continue;
+        if (data[i]! > 240 && data[i + 1]! > 240 && data[i + 2]! > 240) continue;
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return null;
+  const pad = 14;
+  return {
+    x: Math.max(0, minX - pad),
+    y: Math.max(0, minY - pad),
+    w: maxX - minX + 1 + pad * 2,
+    h: maxY - minY + 1 + pad * 2,
+  };
+}
+
+function useFitTurtleCanvas(
+  enabled: boolean,
+  view: TurtleView,
+  /** Picture-only maths drawings: zoom to the drawn area so it fills the card. */
+  cropToInk = false,
+  /** Changes when a run finishes, so the drawn area is measured again. */
+  refitKey: unknown = null,
+) {
   const panelRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const targetRef = useRef<HTMLDivElement>(null);
@@ -64,6 +113,21 @@ function useFitTurtleCanvas(enabled: boolean, view: TurtleView) {
       // clientWidth/Height leave out the scrollbars.
       const roomWidth = panel.clientWidth - 8;
       const roomHeight = panel.clientHeight - 8;
+      const ink = cropToInk ? turtleInkBox(target) : null;
+      if (ink) {
+        // Fill ~92% of the card's width (never taller than the card), up to 3×.
+        const scale = Math.max(
+          0.05,
+          Math.min(3, (roomWidth * 0.92) / ink.w, roomHeight / ink.h),
+        );
+        target.style.width = `${canvas.width}px`;
+        target.style.height = `${canvas.height}px`;
+        target.style.transformOrigin = "0 0";
+        target.style.transform = `translate(${-ink.x * scale}px, ${-ink.y * scale}px) scale(${scale})`;
+        box.style.width = `${ink.w * scale}px`;
+        box.style.height = `${ink.h * scale}px`;
+        return;
+      }
       const byWidth = Math.max(0.05, roomWidth / canvas.width);
       const scale =
         view === "fit"
@@ -86,7 +150,7 @@ function useFitTurtleCanvas(enabled: boolean, view: TurtleView) {
       resize.disconnect();
       changes.disconnect();
     };
-  }, [enabled, view]);
+  }, [enabled, view, cropToInk, refitKey]);
 
   return { panelRef, boxRef, targetRef };
 }
@@ -148,7 +212,12 @@ export default function TestResults({
   const [turtleView, setTurtleView] = useState<TurtleView>(
     outputOnly ? "fit" : "scroll",
   );
-  const turtleFit = useFitTurtleCanvas(hasTurtlePreview, turtleView);
+  const turtleFit = useFitTurtleCanvas(
+    hasTurtlePreview,
+    turtleView,
+    outputOnly,
+    outputOnly ? `${turtleRunning}|${results.length}` : null,
+  );
 
   useEffect(() => {
     if (outputOnly) setActiveTab("preview");

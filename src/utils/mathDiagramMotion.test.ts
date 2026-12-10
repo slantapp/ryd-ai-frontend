@@ -221,3 +221,33 @@ test("staff QA notes are stripped in maths only; coding text is untouched", asyn
   assert.match(resolveExhaustedWrongTeachingLines(q).join(" "), /passes if: the output is 5/);
   assert.deepEqual(resolveExhaustedWrongTeachingLines(q, { maths: true }), []);
 });
+
+test("count_along on a number line hops the frog on each number (D8)", () => {
+  const cues = buildCountAlongCues("Check D8. Count with me. One, two, three.", 20, "number_line");
+  assert.deepEqual(cues.map((c) => c.do), [{ hop_to: 1 }, { hop_to: 2 }, { hop_to: 3 }]);
+  const plain = buildCountAlongCues("One, two.", 20, "count_row");
+  assert.deepEqual(plain[0]!.do, { highlight: 1, fill: 1 });
+});
+
+test("coins carry Canadian motifs and sizes dime < nickel < quarter (D14)", () => {
+  const d = { kind: "coins", items: ["25c", "10c", "5c"] };
+  const svg = diagramToLiveSvg(d as never, { fill: 3, cueDriven: true } as never) ?? "";
+  const radii = [...svg.matchAll(/<circle cx="[^"]+" cy="[^"]+" r="([\d.]+)" fill="#d9dde3"/g)].map((m) => Number(m[1]));
+  assert.deepEqual(radii, [22, 16, 19]);
+  assert.ok(count(svg, /<ellipse/g) >= 3, "beaver body/tail drawn");
+  assert.ok(count(svg, /<path d="M/g) >= 6, "caribou antlers and schooner sails drawn");
+});
+
+test("picture graph: a re-render with the same state animates nothing (D21)", () => {
+  const d = {
+    kind: "picture_graph",
+    rows: [
+      { label: "Cats", icon: "🐱", value: 3 },
+      { label: "Dogs", icon: "🐶", value: 5 },
+    ],
+    start_empty: true,
+  };
+  const s = { rowCounts: [3, 5], cueDriven: true };
+  const svg = diagramToLiveSvg(d as never, s as never, s as never) ?? "";
+  assert.equal(count(svg, /mdm-/g), 0);
+});

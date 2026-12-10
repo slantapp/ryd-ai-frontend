@@ -280,6 +280,8 @@ export function LessonPlayer({
   const [showCelebration, setShowCelebration] = useState(false);
   /** Wrong attempts used on the current question beat (student retry simulation). */
   const [wrongAttempts, setWrongAttempts] = useState(0);
+  /** Maths multiple choice: options already tried and wrong (greyed out). */
+  const [wrongPicks, setWrongPicks] = useState<Set<string>>(() => new Set());
   /** The editor shows the stored answer and cannot be edited. */
   const [solutionLocked, setSolutionLocked] = useState(false);
   /** After the last wrong try on a code question: the learner's code and the stored answer. */
@@ -372,6 +374,7 @@ export function LessonPlayer({
     setDemoMode("idle");
     setShowCelebration(false);
     setWrongAttempts(0);
+    setWrongPicks(new Set());
     setSolutionLocked(false);
     setAnswerReview(null);
     setReviewReady(false);
@@ -825,7 +828,11 @@ export function LessonPlayer({
           authoredCues.length > 0
             ? authoredCues
             : countAlong
-              ? buildCountAlongCues(avatarText)
+              ? buildCountAlongCues(
+                  avatarText,
+                  20,
+                  (beat.diagram as { kind?: string } | undefined)?.kind,
+                )
               : [];
         armDiagramCues(
           cues,
@@ -929,7 +936,7 @@ export function LessonPlayer({
         const bridgeText =
           missed && !gated
             ? beat.next
-              ? "Nice effort — we'll keep building on these ideas in the next lesson."
+              ? "Nice effort. We'll keep building on these ideas in the next lesson."
               : beat.avatar?.text
             : beat.avatar?.text;
         speakSequence(
@@ -1336,7 +1343,12 @@ export function LessonPlayer({
       authoredCues.length > 0
         ? authoredCues
         : countAlong
-          ? buildCountAlongCues(cueSourceText)
+          ? buildCountAlongCues(
+              cueSourceText,
+              20,
+              ((qBeat.diagram ?? q.diagram) as { kind?: string } | undefined)
+                ?.kind,
+            )
           : [];
     const diagramForCues = qBeat.diagram ?? q.diagram;
     armDiagramCues(
@@ -1403,8 +1415,17 @@ export function LessonPlayer({
       if (isAnswerSubmitted || isSpeaking) return;
 
       const q = beat.question;
-      const retry = resolveQuestionRetry(beat, curriculum);
+      const retry = resolveQuestionRetry(beat, curriculum, {
+        maths: isMathsCourse,
+      });
       const clearSelection = opts?.clearSelection ?? false;
+      // Maths: spoken versions of the hint / explanation (say.*) when authored.
+      const sayHint = isMathsCourse
+        ? beat.say?.hint ?? q.say?.hint ?? retry.hint
+        : undefined;
+      const sayExplanation = isMathsCourse
+        ? beat.say?.explanation ?? q.say?.explanation
+        : undefined;
 
       setIsAnswerSubmitted(true);
       setShowCelebration(correct);
@@ -1422,7 +1443,7 @@ export function LessonPlayer({
               beat.avatar?.show,
               beat.avatar?.gesture_on_correct ?? beat.avatar?.gesture,
             ),
-            "Let's keep going!",
+            sayExplanation || "Let's keep going!",
           ],
           () => {
             setTimeout(() => advanceRef.current(), 600);
@@ -1473,12 +1494,14 @@ export function LessonPlayer({
         }
         // Keep the child's typed formula visible — never overwrite the input
         // with the expected answer (item 13). Feedback shows both side by side.
-        const teachingLines = resolveExhaustedWrongTeachingLines(q, {
-          maths: isMathsCourse,
-        });
+        const teachingLines = sayExplanation
+          ? [sayExplanation]
+          : resolveExhaustedWrongTeachingLines(q, {
+              maths: isMathsCourse,
+            });
         const reveal = [
           ...teachingLines,
-          review ? ANSWER_REVIEW_SPEECH : stored.spoken,
+          review ? ANSWER_REVIEW_SPEECH : sayExplanation ? null : stored.spoken,
           review ? null : "Let's move on and keep learning.",
         ].filter((line): line is string => Boolean(line));
         speakThen(
@@ -1499,10 +1522,15 @@ export function LessonPlayer({
       }
 
       // Wrong with retries left: re-explain the task, then hand back for another try.
+      // Maths: on_wrong, then the hint only (the question is still on screen).
       const reAskInstruction =
-        q.type === "code_test" || q.type === "formula_test"
+        !isMathsCourse && (q.type === "code_test" || q.type === "formula_test")
           ? beat.avatar?.on_ask ?? q.question
           : undefined;
+      if (isMathsCourse && q.type === "multiple_choice" && typeof selectedAnswer === "string") {
+        const picked = selectedAnswer;
+        setWrongPicks((prev) => new Set(prev).add(picked));
+      }
       // Hand the question back for another try. Normally this runs when the hint has been spoken;
       // the retry safety net (below) runs it if that never happens, so Submit cannot stay locked.
       const unlockRetry = () => {
@@ -1524,7 +1552,7 @@ export function LessonPlayer({
               withShow(reAskInstruction, beat.avatar?.show),
               codeAttemptHint({
                 attempt: nextWrong,
-                authoredHint: retry.hint,
+                authoredHint: sayHint ?? retry.hint,
                 runLines: opts?.runLines,
                 failure: opts?.failure,
               }),
@@ -1542,8 +1570,10 @@ export function LessonPlayer({
       defaults.correct_feedback,
       defaults.incorrect_feedback,
       isAnswerSubmitted,
+      isMathsCourse,
       isSpeaking,
       runLanguage,
+      selectedAnswer,
       speakSequence,
       speakThen,
       wrongAttempts,
@@ -2122,8 +2152,18 @@ export function LessonPlayer({
 
   const questionRetry =
     beat?.type === "question"
-      ? resolveQuestionRetry(beat, curriculum)
+      ? resolveQuestionRetry(beat, curriculum, { maths: isMathsCourse })
       : null;
+  /** Maths: hint stays on screen while the child has another try. */
+  const visibleRetryHint =
+    isMathsCourse &&
+    beat?.type === "question" &&
+    wrongAttempts > 0 &&
+    !showCelebration &&
+    questionRetry != null &&
+    wrongAttempts < questionRetry.max
+      ? questionRetry.hint ?? beat.say?.hint ?? beat.question.say?.hint
+      : undefined;
   const triesLeft =
     questionRetry != null
       ? Math.max(0, questionRetry.max - wrongAttempts)
@@ -2212,15 +2252,25 @@ export function LessonPlayer({
 
   const formulaWorkspace = showFormulaPanel ? (
     <div className="flex min-h-0 flex-1 flex-col space-y-3 overflow-y-auto">
+      {/* B1: in practice the answer card already shows the question — once. */}
       {(beat?.type === "formula_demo" ||
-        beat?.type === "question" ||
+        (beat?.type === "question" && !isFormulaTestPractice) ||
         pauseReviewingFormula) && (
         <DemoIntro
           title={demoIntroTitle}
           description={demoIntroDescription}
         />
       )}
-      <div className="overflow-hidden rounded-xl border border-primary/20 bg-white/80 p-4 shadow-sm">
+      <div
+        className={cn(
+          "overflow-hidden rounded-xl border border-primary/20 bg-white/80 p-4 shadow-sm",
+          // Nothing to show yet (question before practice): no empty box.
+          beat?.type === "question" &&
+            !formulaBoardText &&
+            !isFormulaTestPractice &&
+            "hidden",
+        )}
+      >
         {formulaBoardText ? (
           <>
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-primary">
@@ -2245,7 +2295,8 @@ export function LessonPlayer({
               </div>
             )}
           </>
-        ) : !isFormulaTestPractice ? (
+        ) : !isFormulaTestPractice && beat?.type !== "question" ? (
+          // B2: a question with no worked example never shows an empty board.
           <>
             <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-primary">
               Formula board
@@ -2304,6 +2355,7 @@ export function LessonPlayer({
                 wrongAttempts >= questionRetry.max
               }
               triesLeft={triesLeft}
+              retryHint={visibleRetryHint}
               speakingWait={isSpeaking && !isAnswerSubmitted}
               compact
               keyboard={
@@ -2548,6 +2600,8 @@ export function LessonPlayer({
                     onSubmitNumberLine={handleSubmitNumberLine}
                     maths={isMathsCourse}
                     diagramCueState={diagramCueState}
+                    triedWrong={wrongPicks}
+                    visibleHint={visibleRetryHint}
                   />
                 )}
               </>
@@ -2712,6 +2766,8 @@ export function LessonPlayer({
               onSubmitNumberLine={handleSubmitNumberLine}
               maths={isMathsCourse}
               diagramCueState={diagramCueState}
+              triedWrong={wrongPicks}
+              visibleHint={visibleRetryHint}
             />
           )}
         </>
@@ -2983,20 +3039,24 @@ export function LessonPlayer({
 
             if (
               withDisplay &&
-              isInstructorActive &&
               beat?.type !== "question" &&
               beat?.type !== "bridge" &&
               beat?.type !== "recap"
             ) {
+              // Same tree whether or not she is speaking: only the caption
+              // strip comes and goes. Swapping the wrapper remounted the board,
+              // so live pictures (frog, apples, clock) replayed their motion.
               return (
                 <div className="flex min-h-0 flex-col gap-2 sm:gap-3">
                   {/* T3: picture area capped; prefer fitting without scroll. */}
                   <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
                     {beatBoard}
                   </div>
-                  <div className="max-h-[28vh] shrink-0 overflow-y-auto sm:max-h-[32vh]">
-                    {speechStrip}
-                  </div>
+                  {isInstructorActive ? (
+                    <div className="max-h-[28vh] shrink-0 overflow-y-auto sm:max-h-[32vh]">
+                      {speechStrip}
+                    </div>
+                  ) : null}
                 </div>
               );
             }
@@ -3307,6 +3367,8 @@ function QuestionPanel({
   onSubmitNumberLine,
   maths = false,
   diagramCueState = null,
+  triedWrong,
+  visibleHint,
 }: {
   beat: QuestionBeat;
   selectedAnswer: string | boolean | null;
@@ -3323,6 +3385,10 @@ function QuestionPanel({
   maths?: boolean;
   /** Live cue state for the question's picture (maths synced pictures). */
   diagramCueState?: MathDiagramCueState | null;
+  /** Maths MC: options already tried and wrong. */
+  triedWrong?: ReadonlySet<string>;
+  /** Maths: hint on screen while another try remains. */
+  visibleHint?: string;
 }) {
   const q = beat.question;
   const triesLeft = Math.max(0, retryMax - wrongAttempts);
@@ -3332,6 +3398,13 @@ function QuestionPanel({
     typeof q.answer === "boolean" ? q.answer : undefined;
   const revealAnswer =
     isSubmitted && (showCelebration || triesLeft === 0);
+  // Maths: staff notes are hidden; fall back to the spoken explanation text.
+  const mcExplanation = maths
+    ? stripStaffDeveloperNotes(q.explanation ?? "") ||
+      beat.say?.explanation ||
+      q.say?.explanation ||
+      ""
+    : q.explanation ?? "";
   const numberLineCorrect =
     isSubmitted && showCelebration
       ? true
@@ -3410,6 +3483,7 @@ function QuestionPanel({
           isSubmitted={isSubmitted}
           isCorrect={numberLineCorrect}
           isSpeaking={isSpeaking}
+          revealAnswer={showCelebration || triesLeft === 0}
           onSubmit={onSubmitNumberLine}
         />
       ) : null}
@@ -3430,8 +3504,16 @@ function QuestionPanel({
               onSelect={onSelectAnswer}
               disabled={isSubmitted || isSpeaking}
               isSubmitted={revealAnswer}
+              triedWrong={triedWrong}
             />
           )}
+
+          {visibleHint && !isSubmitted ? (
+            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <span className="font-semibold">Hint:</span>{" "}
+              <MathText>{visibleHint}</MathText>
+            </div>
+          ) : null}
 
           {q.type === "true_false" && (
             <TrueFalseQuestion
@@ -3468,7 +3550,7 @@ function QuestionPanel({
             ) : null}
           </div>
 
-          {revealAnswer && q.explanation ? (
+          {revealAnswer && mcExplanation ? (
             <div
               className={cn(
                 "mt-4 rounded-lg border-l-4 p-3",
@@ -3481,11 +3563,7 @@ function QuestionPanel({
                 {selectedAnswer === q.answer ? "Correct!" : "Here's the idea"}
               </p>
               <p className="mt-1 text-sm leading-relaxed text-gray-700">
-                <MathText mode="marked">
-                  {maths
-                    ? stripStaffDeveloperNotes(q.explanation)
-                    : q.explanation}
-                </MathText>
+                <MathText mode="marked">{mcExplanation}</MathText>
               </p>
             </div>
           ) : null}

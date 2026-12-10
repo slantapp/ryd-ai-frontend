@@ -244,11 +244,21 @@ function protectMoneyDollars(text: string): {
   restore: (s: string) => string;
 } {
   const held: string[] = [];
-  const protectedText = text.replace(/\$(\d+(?:\.\d+)?)/g, (m) => {
-    const i = held.length;
-    held.push(m);
-    return `\uE000${i}\uE001`;
+  // A real maths island has no space just inside either `$` and no digit
+  // right after the closing `$` (pandoc / remark-math rule): `$0.\overline{3}$`
+  // is maths, "$1.50 and $2" is money. Keep islands, then protect money.
+  const islands: string[] = [];
+  const withIslands = text.replace(/\$(?=\S)[^$\n]*?\S\$(?!\d)|\$[^\s$\d]\$/g, (m) => {
+    islands.push(m);
+    return `\uE002${islands.length - 1}\uE003`;
   });
+  const protectedText = withIslands
+    .replace(/\$(\d+(?:\.\d+)?)/g, (m) => {
+      const i = held.length;
+      held.push(m);
+      return `\uE000${i}\uE001`;
+    })
+    .replace(/\uE002(\d+)\uE003/g, (_m, i: string) => islands[Number(i)] ?? "");
   return {
     text: protectedText,
     restore: (s: string) =>

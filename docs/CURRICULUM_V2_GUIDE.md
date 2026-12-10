@@ -777,6 +777,14 @@ Per-beat override:
 }
 ```
 
+**Maths courses (`category: "mathematics"`):** `max` is the number of **retries after the first try**, so `"max": 1` gives the child a hint and one more try before the answer is shown (`"max": 0` = one try). Coding courses keep `max` as the total number of wrong tries.
+
+| Maths: wrong tries so far | On screen | She says |
+|---|---|---|
+| ≤ `max` | "Not quite", the child's answer, `retry.hint`; the box stays open (multiple choice: the wrong option is greyed out). No right answer. | `on_wrong`, then `say.hint` (or `retry.hint`) |
+| > `max` | The child's answer, the right answer, the explanation | `say.explanation` (or the explanation) |
+| Correct | "Correct", the explanation | `on_correct`, then `say.explanation` |
+
 ### Avatar lines on questions
 
 | Field | When spoken |

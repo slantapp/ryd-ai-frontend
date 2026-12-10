@@ -36,6 +36,17 @@ type HopJob = { from: number; to: number };
 /**
  * Live number line: frog travels along a real hop arc (not a teleport).
  */
+/** Append a jump unless it is the same jump just recorded. */
+function addJump(
+  trail: Array<{ from: number; to: number }>,
+  from: number,
+  to: number,
+): Array<{ from: number; to: number }> {
+  const last = trail[trail.length - 1];
+  if (last && last.from === from && last.to === to) return trail;
+  return [...trail, { from, to }];
+}
+
 export function NumberLineLive({
   diagram,
   cueState,
@@ -68,6 +79,8 @@ export function NumberLineLive({
     t: number;
   } | null>(null);
 
+  /** Jumps actually made (D25: one arc per jump, not one per whole number). */
+  const [trail, setTrail] = useState<Array<{ from: number; to: number }>>([]);
   const queueRef = useRef<HopJob[]>([]);
   const rafRef = useRef<number | null>(null);
   const hoppingRef = useRef(false);
@@ -90,6 +103,7 @@ export function NumberLineLive({
     landedRef.current = frogStart;
     setLandedAt(frogStart);
     setFlight(null);
+    setTrail([]);
   }, [frogStart, min, max, step]);
 
   const pumpQueue = useRef(() => {});
@@ -106,6 +120,7 @@ export function NumberLineLive({
       while (queueRef.current.length) {
         at = queueRef.current.shift()!.to;
       }
+      setTrail((t) => addJump(t, next.from, at));
       landedRef.current = at;
       setLandedAt(at);
       setFlight(null);
@@ -124,6 +139,7 @@ export function NumberLineLive({
       }
       landedRef.current = next.to;
       setLandedAt(next.to);
+      setTrail((t) => addJump(t, next.from, next.to));
       setFlight(null);
       hoppingRef.current = false;
       rafRef.current = null;
@@ -135,12 +151,15 @@ export function NumberLineLive({
   // Enqueue one-space hops whenever the cue target moves.
   useEffect(() => {
     stopRaf();
+    const wasHopping = hoppingRef.current;
     hoppingRef.current = false;
 
-    // If interrupted mid-hop, keep whichever end we're closer to.
-    const mid = flightRef.current;
+    // If interrupted mid-hop, keep whichever end we're closer to. (A flight
+    // that already landed is not "mid-hop": its arc is in the trail already.)
+    const mid = wasHopping ? flightRef.current : null;
     if (mid) {
       const keep = mid.t > 0.55 ? mid.to : mid.from;
+      if (keep === mid.to) setTrail((t) => addJump(t, mid.from, mid.to));
       landedRef.current = keep;
       setLandedAt(keep);
       setFlight(null);
@@ -186,15 +205,12 @@ export function NumberLineLive({
     squashY = 1 + air * 0.12 - (flight.t > 0.88 ? ((flight.t - 0.88) / 0.12) * 0.16 : 0);
   }
 
-  const drawnArcs: Array<{ from: number; to: number; progress: number }> = [];
-  {
-    let n = frogStart;
-    while (n < landedAt - 1e-9) {
-      const to = Math.min(landedAt, n + step);
-      drawnArcs.push({ from: n, to, progress: 1 });
-      n = to;
-    }
-  }
+  const drawnArcs: Array<{ from: number; to: number; progress: number }> =
+    trail.map((j) => ({
+      from: Math.min(j.from, j.to),
+      to: Math.max(j.from, j.to),
+      progress: 1,
+    }));
   if (flight) {
     drawnArcs.push({
       from: Math.min(flight.from, flight.to),

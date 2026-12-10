@@ -20,6 +20,8 @@ interface MathAnswerWorkspaceProps {
   /** Show the expected answer on a miss (default true for v1 one-shot checks). */
   showExpected?: boolean;
   triesLeft?: number;
+  /** Shown while the child has another try (maths retry hint). */
+  retryHint?: string;
   speakingWait?: boolean;
   compact?: boolean;
   /** Optional maths symbol buttons above the input. */
@@ -38,6 +40,7 @@ export default function MathAnswerWorkspace({
   expectedAnswer,
   showExpected = true,
   triesLeft,
+  retryHint,
   speakingWait = false,
   compact = false,
   keyboard,
@@ -172,6 +175,12 @@ export default function MathAnswerWorkspace({
           </p>
         ) : null}
       </div>
+
+      {retryHint && !isSubmitted ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <span className="font-semibold">Hint:</span> {retryHint}
+        </div>
+      ) : null}
 
       {!isSubmitted && (
         <div className="space-y-1.5">

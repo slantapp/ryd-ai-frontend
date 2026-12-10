@@ -225,14 +225,16 @@ type CoinFace = {
   core?: string;
   /** Loonie: 11-sided. */
   sides?: number;
+  /** Canadian reverse design, drawn as a simple flat motif. */
+  motif?: "beaver" | "bluenose" | "caribou";
 };
 
 const SILVER = { fill: "#d9dde3", rim: "#9aa3ad" };
 const COINS_BY_CENTS: Record<number, CoinFace> = {
   1: { label: "1¢", cents: 1, r: 17, fill: "#c27c4e", rim: "#8a5230" },
-  5: { label: "5¢", cents: 5, r: 19, ...SILVER },
-  10: { label: "10¢", cents: 10, r: 16, ...SILVER },
-  25: { label: "25¢", cents: 25, r: 22, ...SILVER },
+  5: { label: "5¢", cents: 5, r: 19, ...SILVER, motif: "beaver" },
+  10: { label: "10¢", cents: 10, r: 16, ...SILVER, motif: "bluenose" },
+  25: { label: "25¢", cents: 25, r: 22, ...SILVER, motif: "caribou" },
   100: { label: "$1", cents: 100, r: 24, fill: "#e2b33c", rim: "#a07a17", sides: 11 },
   200: { label: "$2", cents: 200, r: 25, fill: "#d9dde3", rim: "#8e979f", core: "#e2b33c" },
 };
@@ -275,6 +277,47 @@ function formatCents(cents: number): string {
   return `${cents}¢`;
 }
 
+/** Simple flat motif for a Canadian coin face, centred at (x, y), radius r. */
+function coinMotif(motif: CoinFace["motif"], x: number, y: number, r: number): string {
+  const ink = `fill="#7b858f" stroke="#6b7480" stroke-width="${(r * 0.04).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"`;
+  const line = `fill="none" stroke="#6b7480" stroke-width="${(r * 0.07).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"`;
+  const p = (dx: number, dy: number) => `${(x + dx * r).toFixed(2)} ${(y + dy * r).toFixed(2)}`;
+  if (motif === "beaver") {
+    // Beaver on a log: body, head, flat tail.
+    return (
+      `<line x1="${x - 0.55 * r}" y1="${y + 0.42 * r}" x2="${x + 0.55 * r}" y2="${y + 0.42 * r}" ${line}/>` +
+      `<ellipse cx="${x - 0.02 * r}" cy="${y + 0.12 * r}" rx="${0.34 * r}" ry="${0.22 * r}" ${ink}/>` +
+      `<circle cx="${x + 0.33 * r}" cy="${y - 0.04 * r}" r="${0.14 * r}" ${ink}/>` +
+      `<ellipse cx="${x - 0.48 * r}" cy="${y + 0.3 * r}" rx="${0.17 * r}" ry="${0.07 * r}" transform="rotate(-25 ${x - 0.48 * r} ${y + 0.3 * r})" ${ink}/>`
+    );
+  }
+  if (motif === "bluenose") {
+    // Schooner: hull, two masts, two sails, a wave.
+    return (
+      `<path d="M ${p(-0.5, 0.2)} L ${p(0.52, 0.2)} L ${p(0.38, 0.36)} L ${p(-0.4, 0.36)} Z" ${ink}/>` +
+      `<line x1="${x - 0.12 * r}" y1="${y + 0.2 * r}" x2="${x - 0.12 * r}" y2="${y - 0.5 * r}" ${line}/>` +
+      `<line x1="${x + 0.18 * r}" y1="${y + 0.2 * r}" x2="${x + 0.18 * r}" y2="${y - 0.42 * r}" ${line}/>` +
+      `<path d="M ${p(-0.14, -0.46)} L ${p(-0.14, 0.14)} L ${p(-0.46, 0.14)} Z" ${ink}/>` +
+      `<path d="M ${p(0.16, -0.38)} L ${p(0.16, 0.14)} L ${p(0.44, 0.14)} Z" ${ink}/>` +
+      `<path d="M ${p(-0.55, 0.46)} q ${0.14 * r} ${-0.08 * r} ${0.28 * r} 0 t ${0.28 * r} 0 t ${0.28 * r} 0 t ${0.28 * r} 0" ${line}/>`
+    );
+  }
+  if (motif === "caribou") {
+    // Caribou head with branching antlers.
+    return (
+      `<path d="M ${p(-0.08, -0.05)} L ${p(0.1, -0.05)} L ${p(0.06, 0.42)} L ${p(-0.04, 0.42)} Z" ${ink}/>` +
+      `<path d="M ${p(-0.04, -0.06)} C ${p(-0.25, -0.2)} ${p(-0.38, -0.4)} ${p(-0.32, -0.62)}" ${line}/>` +
+      `<path d="M ${p(-0.22, -0.26)} L ${p(-0.48, -0.36)}" ${line}/>` +
+      `<path d="M ${p(-0.3, -0.46)} L ${p(-0.52, -0.6)}" ${line}/>` +
+      `<path d="M ${p(0.06, -0.06)} C ${p(0.27, -0.2)} ${p(0.4, -0.4)} ${p(0.34, -0.62)}" ${line}/>` +
+      `<path d="M ${p(0.24, -0.26)} L ${p(0.5, -0.36)}" ${line}/>` +
+      `<path d="M ${p(0.32, -0.46)} L ${p(0.54, -0.6)}" ${line}/>` +
+      `<ellipse cx="${x + 0.01 * r}" cy="${y + 0.02 * r}" rx="${0.1 * r}" ry="${0.07 * r}" ${ink}/>`
+    );
+  }
+  return "";
+}
+
 function drawCoin(c: CoinFace, x: number, y: number): string {
   if (c.sides) {
     const pts: string[] = [];
@@ -295,8 +338,9 @@ function drawCoin(c: CoinFace, x: number, y: number): string {
   if (c.core) {
     out += `<circle cx="${x}" cy="${y}" r="${c.r * 0.58}" fill="${c.core}" stroke="#a07a17" stroke-width="1.5"/>`;
   }
+  out += coinMotif(c.motif, x, y, c.r - 3);
   // Soft shine so silver reads as metal.
-  out += `<ellipse cx="${x - c.r * 0.3}" cy="${y - c.r * 0.35}" rx="${c.r * 0.35}" ry="${c.r * 0.18}" fill="#fff" opacity="0.45"/>`;
+  out += `<ellipse cx="${x - c.r * 0.3}" cy="${y - c.r * 0.35}" rx="${c.r * 0.35}" ry="${c.r * 0.18}" fill="#fff" opacity="${c.motif ? 0.22 : 0.45}"/>`;
   return out;
 }
 

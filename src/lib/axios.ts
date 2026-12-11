@@ -34,4 +34,27 @@ axiosInstance.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+const TECHNICAL_ERROR = /failed to fetch|network error|networkerror|load failed|typeerror|syntaxerror|unexpected token|request failed with status code|econnrefused|enotfound|etimedout/i;
+
+axiosInstance.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (axios.isAxiosError(error)) {
+      const raw = error.message || "";
+      const data = error.response?.data as { message?: string } | undefined;
+      const apiMessage = typeof data?.message === "string" ? data.message.trim() : "";
+      if (!error.response) {
+        error.message = /timeout/i.test(raw)
+          ? "This is taking too long. Check your connection and try again."
+          : "Couldn't connect to RYD. Check your connection and try again.";
+      } else if (apiMessage && !TECHNICAL_ERROR.test(apiMessage)) {
+        error.message = apiMessage;
+      } else if (TECHNICAL_ERROR.test(raw) || /^request failed with status code/i.test(raw)) {
+        error.message = "Something went wrong. Please try again.";
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
 export default axiosInstance;

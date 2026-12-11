@@ -25,19 +25,19 @@ export function handleAxiosError(error: any) {
 
       toast.error(`${error.response.data.message || errorMessage}`);
     } else if (error.response.status === 500) {
-      // toast.error("Network Error!");
-      toast.error('Oops! an error has occurred please try again');
+      toast.error("Something went wrong. Please try again.");
     }
   } else if (error.request) {
-    toast.error('Checkout your network connection');
+    toast.error("Couldn't connect to RYD. Check your connection and try again.");
   } else {
-    // The error is not related to the HTTP request.
-    console.log('Request failed:', error.message);
-    toast.error('Request failed');
+    console.log("Request failed:", error.message);
+    toast.error("Something went wrong. Please try again.");
   }
 }
 export function handleError(error: any) {
-  toast.error(`${error}`);
+  const message = error instanceof Error ? error.message : "";
+  const technical = /failed to fetch|typeerror|syntaxerror|network error|unexpected token/i.test(message);
+  toast.error(!message || technical ? "Something went wrong. Please try again." : message);
 }
 
 export function showSuccess(message: any) {

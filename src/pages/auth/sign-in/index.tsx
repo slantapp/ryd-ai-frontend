@@ -46,9 +46,15 @@ export default function SignInPage() {
       navigate(PRIVATE_PATHS.DASHBOARD, { replace: true });
     } catch (err) {
       const ax = err as AxiosError<{ message?: string }>;
-      const msg =
+      const raw =
         ax.response?.data?.message ||
         (err instanceof Error ? err.message : "Sign in failed");
+      const offline =
+        !ax.response &&
+        /network error|failed to fetch|load failed|networkerror/i.test(String(raw));
+      const msg = offline
+        ? "Couldn't connect to RYD. Check your connection and try again."
+        : raw;
       toast.error(typeof msg === "string" ? msg : "Sign in failed");
     } finally {
       setLoading(false);

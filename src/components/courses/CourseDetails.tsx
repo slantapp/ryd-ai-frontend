@@ -101,7 +101,9 @@ import {
 import {
   MOBILE_INSTRUCTOR_AUDIO_BUTTON,
   MOBILE_INSTRUCTOR_AUDIO_HINT,
+  needsAudioGesture,
 } from "@/constants/mobileInstructorAudio";
+import { DesktopAudioUnlockOverlay } from "@/components/courses/DesktopAudioUnlockOverlay";
 import { useMediaQueryMinLg } from "@/hooks/useMediaQueryMinLg";
 import { isInstructorWaitActive } from "@/hooks/isInstructorWaitActive";
 import { useAvatarAudioRecovery } from "@/hooks/useAvatarAudioRecovery";
@@ -681,6 +683,14 @@ function CourseDetailInner({
           setAwaitingSpeech(true);
           return;
         }
+        // Audio is locked until the first click on this page: wait for the unlock tap.
+        if (needsAudioGesture()) {
+          pendingSpeechQueueRef.current.push({ text, action });
+          syncPendingSpeech();
+          setAwaitingSpeech(true);
+          setShowMobileAudioUnlock(true);
+          return;
+        }
         speakImmediate(text, action);
       } catch (error) {
         console.warn("Error speaking text:", error);
@@ -835,22 +845,17 @@ function CourseDetailInner({
       return;
     }
 
-    if (!isLgUp) {
-      // Mobile WebKit: onReady is async — not in the user gesture that tapped "Start".
-      // Ask for one tap so speakText runs inside a gesture (autoplay / AudioContext policy).
+    // Mobile WebKit: onReady is async — not in the user gesture that tapped "Start".
+    // A page with no click yet (a Reference Guide tab) is locked on desktop too.
+    // Ask for one tap so speakText runs inside a gesture (autoplay / AudioContext policy).
+    if (!isLgUp || needsAudioGesture()) {
       setShowMobileAudioUnlock(true);
       return;
     }
 
     // Desktop: play first chunk now; rest chain on speech end.
-    // Resume first so a reference-guide tab can speak as soon as the model is ready.
-    void (getAvatar() as { resumeAudioContext?: () => Promise<void> } | null)
-      ?.resumeAudioContext?.()
-      .catch(() => {
-        /* suspended until a gesture when autoplay is blocked */
-      });
     flushNextQueuedSpeech();
-  }, [isLgUp, flushNextQueuedSpeech, getAvatar]);
+  }, [isLgUp, flushNextQueuedSpeech]);
 
   const handleMobileAudioUnlock = useCallback(() => {
     setShowMobileAudioUnlock(false);
@@ -3021,9 +3026,12 @@ function CourseDetailInner({
                     "min-h-0 min-w-0 overflow-hidden",
                     isCodeTestQuestionActive
                       ? "pointer-events-none invisible absolute inset-0"
-                      : "mt-4 flex flex-1 flex-col",
+                      : "relative mt-4 flex flex-1 flex-col",
                   )}
                 >
+                  {isLgUp && showMobileAudioUnlock && (
+                    <DesktopAudioUnlockOverlay onUnlock={handleMobileAudioUnlock} />
+                  )}
                   <NarratorAvatar
                     key={selectedInstructor}
                     ref={avatarRef}

@@ -39,6 +39,36 @@ interface WebCodeWorkspaceProps {
   toolbarNotice?: string | null;
   /** Maths-only: hide editor/console and show the page preview alone. */
   outputOnly?: boolean;
+  /**
+   * Kids Friendly Activities: editor above a preview that fits without
+   * scrolling. No console; the latest error or result shows in one line.
+   */
+  kidsActivity?: boolean;
+}
+
+/** Last line worth showing a child: a page error first, else the latest result. */
+function kidsMessageFor(previewError: string | null, results: string[]) {
+  if (previewError) return { text: previewError, tone: "error" as const };
+  const last = [...results].reverse().find((line) => line.trim());
+  if (!last) return null;
+  const tone = /^\s*(✗|❌|⚠️)/.test(last) ? ("error" as const) : ("info" as const);
+  return { text: last, tone };
+}
+
+function KidsMessage({ text, tone }: { text: string; tone: "error" | "info" }) {
+  return (
+    <p
+      role="status"
+      title={text}
+      className={`shrink-0 truncate border-b px-3 py-1.5 text-sm font-medium ${
+        tone === "error"
+          ? "border-red-100 bg-red-50 text-red-700"
+          : "border-primary/10 bg-primary/5 text-gray-700"
+      }`}
+    >
+      {text}
+    </p>
+  );
 }
 
 const TAB_CONFIG: Array<{ id: WebEditorTab; label: string; monaco: string }> = [
@@ -90,9 +120,12 @@ export default function WebCodeWorkspace({
   submitDisabledReason,
   toolbarNotice = null,
   outputOnly = false,
+  kidsActivity = false,
 }: WebCodeWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<WebEditorTab>(initialTab);
   const [previewLines, setPreviewLines] = useState<string[]>([]);
+  /** Latest error from the page (kids layout has no console to show it in). */
+  const [previewError, setPreviewError] = useState<string | null>(null);
   const activeTabRef = useRef(activeTab);
   const sourcesRef = useRef(sources);
   const isMdUp = useMinWidthMd();
@@ -116,6 +149,7 @@ export default function WebCodeWorkspace({
 
   useEffect(() => {
     setPreviewLines([]);
+    setPreviewError(null);
   }, [previewRefreshKey]);
 
   const updatePane = (tab: WebEditorTab, value: string) => {
@@ -168,12 +202,22 @@ export default function WebCodeWorkspace({
       onLog={(entry: PreviewLog) => {
         const text = entry.line ? `${entry.message} (line ${entry.line})` : entry.message;
         setPreviewLines((prev) => [...prev, text]);
+        if (entry.level === "error") setPreviewError(text);
       }}
       onChecks={onChecks}
-      onHang={() => setPreviewLines([PREVIEW_TIME_LIMIT_MESSAGE])}
-      onReload={() => setPreviewLines([])}
+      onHang={() => {
+        setPreviewLines([PREVIEW_TIME_LIMIT_MESSAGE]);
+        // A real error (e.g. a misspelt command) tells a child more than the time limit.
+        setPreviewError((current) => current ?? PREVIEW_TIME_LIMIT_MESSAGE);
+      }}
+      onReload={() => {
+        setPreviewLines([]);
+        setPreviewError(null);
+      }}
+      fitToPane={kidsActivity}
     />
   );
+  const kidsMessage = kidsActivity ? kidsMessageFor(previewError, results) : null;
 
   if (outputOnly) {
     return (
@@ -307,7 +351,30 @@ export default function WebCodeWorkspace({
         </div>
       </div>
       {toolbarNotice ? <ToolbarNotice text={toolbarNotice} /> : null}
+      {kidsMessage ? <KidsMessage text={kidsMessage.text} tone={kidsMessage.tone} /> : null}
 
+      {kidsActivity ? (
+        <Split
+          direction="vertical"
+          className="flex min-h-0 w-full flex-1 flex-col"
+          sizes={isMdUp ? [42, 58] : [36, 64]}
+          minSize={[100, 140]}
+          gutterSize={8}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <MonacoEditorLazy
+              key={activeTab}
+              path={`inmemory://ryd-web/${activeTab}`}
+              language={activeConfig.monaco}
+              value={sources[activeTab]}
+              onChange={handleEditorChange}
+              height="100%"
+              options={{ readOnly: locked.has(activeTab) }}
+            />
+          </div>
+          <div className="min-h-0 overflow-hidden">{previewPane}</div>
+        </Split>
+      ) : (
       <Split
         direction="vertical"
         className="flex min-h-0 w-full flex-1 flex-col"
@@ -351,6 +418,7 @@ export default function WebCodeWorkspace({
           </Split>
         )}
       </Split>
+      )}
     </div>
   );
 }

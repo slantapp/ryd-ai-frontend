@@ -56,7 +56,7 @@ import MathAnswerWorkspace from "@/components/courses/math/MathAnswerWorkspace";
 import MathDiagram from "@/components/courses/math/MathDiagram";
 import MathFormulaBoard from "@/components/courses/math/MathFormulaBoard";
 import NumberLinePlaceQuestion from "@/components/courses/math/NumberLinePlaceQuestion";
-import { isMathematicsPreview } from "../../types";
+import { isKidsActivityCourse, isMathematicsPreview } from "../../types";
 import type { V2LessonDraft } from "../lessonPersist";
 import {
   buildWebCodeFromExample,
@@ -254,6 +254,8 @@ export function LessonPlayer({
   const isLgUp = useMediaQueryMinLg();
   const showInstructorWait = isInstructorWaiting ?? isAvatarLoading;
   const isMathsCourse = isMathematicsPreview(curriculum);
+  // Kids Friendly Activities: web code shows editor + fitted preview, no console.
+  const kidsActivity = isKidsActivityCourse(curriculum);
   // Keep the lesson board mounted across the short gap between avatar lines
   // and the "click continue" prompt — otherwise maths clocks/frogs remount and
   // replay their cue animation.
@@ -804,9 +806,8 @@ export function LessonPlayer({
         const gesture = beat.avatar?.gesture;
         const say = beat.say;
         const titleSpoken = say?.title ?? beat.title;
-        const titleLine = titleSpoken
-          ? `Let's look at this: ${titleSpoken}.`
-          : undefined;
+        // Say the title exactly as authored (no added lead-in phrase).
+        const titleLine = titleSpoken?.trim() || undefined;
         const speakBody = beat.speak_body !== false;
         const bodyLine =
           speakBody && beat.body
@@ -2032,6 +2033,7 @@ export function LessonPlayer({
           submitDisabledReason={submitWaitReason ?? undefined}
           toolbarNotice={submitWaitNotice}
           outputOnly={mathsOutputOnly}
+          kidsActivity={kidsActivity}
         />
       ) : mathsOutputOnly ? (
         <TestResults

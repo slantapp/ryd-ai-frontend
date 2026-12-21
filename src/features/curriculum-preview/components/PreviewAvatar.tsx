@@ -13,8 +13,10 @@ import {
 import { stopAvatarSpeech } from "@/utils/stopAvatarSpeech";
 import { isInstructorWaitActive } from "@/hooks/isInstructorWaitActive";
 import {
+  DESKTOP_INSTRUCTOR_AUDIO_HINT,
   MOBILE_INSTRUCTOR_AUDIO_BUTTON,
   MOBILE_INSTRUCTOR_AUDIO_HINT,
+  needsAudioGesture,
 } from "@/constants/mobileInstructorAudio";
 import {
   applySubtitleShow,
@@ -95,6 +97,9 @@ function PreviewAvatarView({
   onWord,
   onMobileAudioUnlock,
 }: PreviewAvatarViewProps) {
+  // Pages that hide this overlay show their own button, but only on mobile.
+  // On desktop (a Reference Guide tab with no click yet) it is the only way to unlock audio.
+  const mobile = isMobileViewport();
   return (
     <div className={cn("relative min-h-0 min-w-0", className)}>
       <NarratorAvatar
@@ -109,10 +114,10 @@ function PreviewAvatarView({
         onWord={onWord}
         className={PREVIEW_AVATAR_CLASS}
       />
-      {showUnlockOverlay && showMobileAudioUnlock && (
+      {(showUnlockOverlay || !mobile) && showMobileAudioUnlock && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-xl bg-black/50 px-4 backdrop-blur-sm">
           <p className="max-w-xs text-center text-xs leading-snug text-white/90">
-            {MOBILE_INSTRUCTOR_AUDIO_HINT}
+            {mobile ? MOBILE_INSTRUCTOR_AUDIO_HINT : DESKTOP_INSTRUCTOR_AUDIO_HINT}
           </p>
           <button
             type="button"
@@ -196,7 +201,8 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
   );
 
   const needsMobileUnlock = useCallback(() => {
-    return isMobileViewport() && !mobileAudioUnlockedRef.current;
+    if (mobileAudioUnlockedRef.current) return false;
+    return isMobileViewport() || needsAudioGesture();
   }, []);
 
   const syncPendingSpeech = useCallback(() => {
@@ -415,8 +421,8 @@ export function usePreviewAvatar(options: PreviewAvatarOptions = {}) {
       return;
     }
 
-    // Resume inside onReady so a reference-guide tab can speak as soon as the
-    // model is up, while the click that opened the tab may still count.
+    // This page has had a click, so audio may resume here (a tab with no click
+    // yet takes the unlock branch above instead).
     void avatarRef.current?.resumeAudioContext?.().catch(() => {
       // Suspended until a gesture — expected when autoplay is blocked.
     });

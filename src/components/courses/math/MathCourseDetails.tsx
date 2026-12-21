@@ -49,7 +49,9 @@ import {
 import {
   MOBILE_INSTRUCTOR_AUDIO_BUTTON,
   MOBILE_INSTRUCTOR_AUDIO_HINT,
+  needsAudioGesture,
 } from "@/constants/mobileInstructorAudio";
+import { DesktopAudioUnlockOverlay } from "@/components/courses/DesktopAudioUnlockOverlay";
 import { useMediaQueryMinLg } from "@/hooks/useMediaQueryMinLg";
 import { isInstructorWaitActive } from "@/hooks/isInstructorWaitActive";
 import { useAvatarAudioRecovery } from "@/hooks/useAvatarAudioRecovery";
@@ -368,6 +370,14 @@ function MathCourseDetailsInner() {
         setAwaitingSpeech(true);
         return;
       }
+      // Audio is locked until the first click on this page: wait for the unlock tap.
+      if (needsAudioGesture()) {
+        pendingSpeechQueueRef.current.push({ text, action });
+        syncPendingSpeech();
+        setAwaitingSpeech(true);
+        setShowMobileAudioUnlock(true);
+        return;
+      }
       speakImmediate(text, action);
     },
     [ensureAvatarReady, speakImmediate, syncPendingSpeech],
@@ -514,17 +524,14 @@ function MathCourseDetailsInner() {
       setShowMobileAudioUnlock(false);
       return;
     }
-    if (!isLgUp) {
+    // Mobile, or a page with no click yet (a Reference Guide tab): audio is
+    // locked, so the first speech must run inside the unlock tap.
+    if (!isLgUp || needsAudioGesture()) {
       setShowMobileAudioUnlock(true);
       return;
     }
-    void (getAvatar() as { resumeAudioContext?: () => Promise<void> } | null)
-      ?.resumeAudioContext?.()
-      .catch(() => {
-        /* suspended until a gesture when autoplay is blocked */
-      });
     flushNextQueuedSpeech();
-  }, [isLgUp, flushNextQueuedSpeech, getAvatar]);
+  }, [isLgUp, flushNextQueuedSpeech]);
 
   const handleMobileAudioUnlock = useCallback(() => {
     setShowMobileAudioUnlock(false);
@@ -2158,7 +2165,10 @@ function MathCourseDetailsInner() {
                   />
                 </>
               )}
-              <div className="mt-4 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+              <div className="relative mt-4 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+                {isLgUp && showMobileAudioUnlock && (
+                  <DesktopAudioUnlockOverlay onUnlock={handleMobileAudioUnlock} />
+                )}
                 <NarratorAvatar
                   key={selectedInstructor}
                   ref={avatarRef}

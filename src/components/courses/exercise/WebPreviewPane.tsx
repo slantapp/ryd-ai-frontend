@@ -27,6 +27,8 @@ interface WebPreviewPaneProps {
   onHang?: () => void;
   /** Maximize moves the frame, so the page runs again. Its old console lines are stale. */
   onReload?: () => void;
+  /** Kids Friendly Activities: the page shrinks to fit this pane. No scrolling, no size buttons. */
+  fitToPane?: boolean;
 }
 
 type FrameWidth = "phone" | "tablet" | "full";
@@ -51,6 +53,7 @@ export default function WebPreviewPane({
   onChecks,
   onHang,
   onReload,
+  fitToPane = false,
 }: WebPreviewPaneProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const onLogRef = useRef(onLog);
@@ -86,10 +89,11 @@ export default function WebPreviewPane({
         stdin,
         mocks,
         checks,
+        fitToView: fitToPane,
       }),
     // Serialized keys keep a new array from rebuilding the frame every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [snap, stdin, mocksKey, checksKey, refreshKey],
+    [snap, stdin, mocksKey, checksKey, refreshKey, fitToPane],
   );
 
   const warnings = useMemo(() => htmlAuthorWarnings(snap.html), [snap.html]);
@@ -157,11 +161,12 @@ export default function WebPreviewPane({
 
   const frame = FRAME_SIZE[width];
   // Wide view uses the whole window for the desktop page. Phone and tablet keep their size.
-  const fillWindow = maximized && width === "full";
-  const frameStyle = fillWindow
+  const fillWindow = maximized && (width === "full" || fitToPane);
+  // A fitted page always takes the whole box it is in; it shrinks itself to fit.
+  const frameStyle = fillWindow || fitToPane
     ? { width: "100%", height: "100%" }
     : { width: frame.width, height: frame.height };
-  const widthButtons = (
+  const widthButtons = fitToPane ? null : (
     <div className="flex items-center gap-1">
       {(
         [
@@ -234,13 +239,13 @@ export default function WebPreviewPane({
           ))}
         </ul>
       ) : null}
-      <div className="min-h-0 flex-1 overflow-auto bg-gray-100">
+      <div className={`min-h-0 flex-1 bg-gray-100 ${fitToPane ? "overflow-hidden" : "overflow-auto"}`}>
         {maximized ? (
           <p className="p-4 text-sm text-gray-500">
             The preview is open wide. Close it to bring it back here.
           </p>
         ) : (
-          <div className="mx-auto h-full w-fit">{frameBody}</div>
+          <div className={fitToPane ? "h-full w-full bg-white" : "mx-auto h-full w-fit"}>{frameBody}</div>
         )}
       </div>
       {maximized

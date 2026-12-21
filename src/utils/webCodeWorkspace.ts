@@ -5,6 +5,7 @@ import {
   applyLearnerLineMap,
   LEARNER_SCRIPT_MARKER,
   previewEpilogue,
+  previewFitScript,
   previewPreamble,
   type PageCheck,
 } from "./webPreviewBridge";
@@ -228,6 +229,8 @@ export type WebPreviewBuildOptions = {
   stdin?: string;
   mocks?: Record<string, unknown>;
   checks?: PageCheck[];
+  /** Kids Friendly Activities: shrink the page to fit the preview, no scrolling. */
+  fitToView?: boolean;
 };
 
 function injectPreviewScripts(
@@ -261,7 +264,9 @@ export function buildWebPreviewDocument(
   // Leading blank lines stay, so an error line matches the line in the editor.
   const javascript = sources.javascript.trim() ? sources.javascript.replace(/\s+$/, "") : "";
   const preamble = previewPreamble({ stdin: options?.stdin, mocks: options?.mocks });
-  const epilogue = previewEpilogue(options?.checks ?? []);
+  const epilogue = options?.fitToView
+    ? `${previewEpilogue(options?.checks ?? [])}\n${previewFitScript()}`
+    : previewEpilogue(options?.checks ?? []);
 
   let documentHtml: string;
   if (/<html[\s>]/i.test(html)) {

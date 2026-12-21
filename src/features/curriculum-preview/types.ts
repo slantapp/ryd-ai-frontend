@@ -113,4 +113,18 @@ export function isMathematicsPreview(
   return category === "mathematics" || category === "math";
 }
 
+/** Category name the admin uses for kids' activity courses (e.g. Robot Coder). */
+export const KIDS_ACTIVITY_CATEGORY = "Kids Friendly Activities";
+
+/**
+ * Kids Friendly Activities: the web workspace shows only the editor and a
+ * preview that fits without scrolling (no console).
+ */
+export function isKidsActivityCourse(
+  curriculum: { category?: string } | null | undefined,
+): boolean {
+  const category = String(curriculum?.category ?? "").trim().toLowerCase();
+  return category === KIDS_ACTIVITY_CATEGORY.toLowerCase();
+}
+
 export type PublishStatus = "idle" | "uploading" | "published";

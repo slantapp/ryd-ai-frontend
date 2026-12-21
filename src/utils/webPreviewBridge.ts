@@ -357,3 +357,49 @@ export function previewEpilogue(checks: PageCheck[] = []): string {
 })();
 `.trim();
 }
+
+/**
+ * Shrinks the page so all of it shows in the preview without scrolling
+ * (Kids Friendly Activities). Uses a transform, so the page lays out at its
+ * normal width and clicks still land where getBoundingClientRect says.
+ * Never enlarges a page that already fits.
+ */
+export function previewFitScript(): string {
+  return `
+(function () {
+  var root = document.documentElement;
+  var queued = false;
+  function fit() {
+    queued = false;
+    var body = document.body;
+    if (!body) return;
+    root.style.overflow = "hidden";
+    body.style.transform = "";
+    var width = Math.max(root.scrollWidth, body.scrollWidth);
+    var height = Math.max(root.scrollHeight, body.scrollHeight);
+    var viewWidth = root.clientWidth || window.innerWidth;
+    var viewHeight = root.clientHeight || window.innerHeight;
+    if (!width || !height || !viewWidth || !viewHeight) return;
+    var scale = Math.min(1, viewWidth / width, viewHeight / height);
+    if (scale < 0.995) {
+      body.style.transformOrigin = "top center";
+      body.style.transform = "scale(" + scale + ")";
+    }
+  }
+  function schedule() {
+    if (queued) return;
+    queued = true;
+    try { requestAnimationFrame(fit); } catch (e) { setTimeout(fit, 16); }
+  }
+  fit();
+  window.addEventListener("load", schedule);
+  window.addEventListener("resize", schedule);
+  try {
+    // The body's own size ignores the transform, so this cannot loop.
+    new ResizeObserver(schedule).observe(document.body);
+  } catch (e) {
+    setInterval(fit, 500);
+  }
+})();
+`.trim();
+}

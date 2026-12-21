@@ -804,9 +804,8 @@ export function LessonPlayer({
         const gesture = beat.avatar?.gesture;
         const say = beat.say;
         const titleSpoken = say?.title ?? beat.title;
-        const titleLine = titleSpoken
-          ? `Let's look at this: ${titleSpoken}.`
-          : undefined;
+        // Say the title exactly as authored (no added lead-in phrase).
+        const titleLine = titleSpoken?.trim() || undefined;
         const speakBody = beat.speak_body !== false;
         const bodyLine =
           speakBody && beat.body
